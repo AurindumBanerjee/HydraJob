@@ -44,6 +44,11 @@ LOCATION_CATEGORY_SCORES: dict[str, int] = {
 # A role that states pay below the candidate's floor cannot rank above "REVIEW".
 PAY_BELOW_FLOOR_SCORE_CAP = 69
 
+# Onsite roles outside India, and remote roles open only to another country, are not what
+# this search is for: they can rank at most "REVIEW", however well the skills fit.
+ABROAD_SCORE_CAP = 64
+_ABROAD_CATEGORIES = {"ABROAD", "ABROAD_REMOTE"}
+
 RecommendationType = Literal[
     "HIGH_PRIORITY",
     "GOOD",
@@ -368,6 +373,22 @@ def _apply_pay_cap(
     return score, recommendation
 
 
+def _location_category(eligibility: EligibilityResult) -> str | None:
+    loc_check = next((c for c in eligibility.checks if c.condition == "location"), None)
+    return loc_check.category if loc_check is not None else None
+
+
+def _apply_abroad_cap(
+    score: int,
+    recommendation: RecommendationType,
+    eligibility: EligibilityResult,
+) -> tuple[int, RecommendationType]:
+    """A role that cannot be worked from India is held to the REVIEW band."""
+    if _location_category(eligibility) in _ABROAD_CATEGORIES and score > ABROAD_SCORE_CAP:
+        return ABROAD_SCORE_CAP, _recommendation_for_score(ABROAD_SCORE_CAP, eligibility.status)
+    return score, recommendation
+
+
 def evaluate_job(
     *,
     profile: ProfileSnapshot,
@@ -406,6 +427,7 @@ def evaluate_job(
     final_score, recommendation = _apply_pay_cap(
         final_score, recommendation, eligibility.status, pay.status
     )
+    final_score, recommendation = _apply_abroad_cap(final_score, recommendation, eligibility)
 
     strengths: list[str] = []
     concerns: list[str] = []
@@ -554,6 +576,9 @@ async def aevaluate_job(
     pay_status = str(baseline.evidence.get("pay", {}).get("status", "UNKNOWN"))
     final_score, recommendation = _apply_pay_cap(
         final_score, recommendation, baseline.eligibility_status, pay_status
+    )
+    final_score, recommendation = _apply_abroad_cap(
+        final_score, recommendation, baseline.eligibility_details
     )
     pay_concerns = [c for c in baseline.concerns if "LPA floor" in c]
 

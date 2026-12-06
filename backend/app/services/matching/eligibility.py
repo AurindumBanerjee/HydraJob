@@ -36,6 +36,34 @@ _EXPERIENCE_SIMPLE_RE = re.compile(
     r"(?:years?|yrs?)",
     re.IGNORECASE,
 )
+# "3+ years of non-internship professional software development experience",
+# "5 years' relevant industry experience": up to six qualifier words may sit before "experience".
+_EXPERIENCE_PHRASE_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(?:\+|-\s*(\d+(?:\.\d+)?))?\s*(?:years?|yrs?)(?:['’]s?)?"
+    r"(?:\s+[\w/,\-]+){0,7}?\s+experience",
+    re.IGNORECASE,
+)
+# "experience of 3+ years", "experience: 2-4 years"
+_EXPERIENCE_OF_RE = re.compile(
+    r"experience\s*(?:of|:|-)\s*(?:at\s+least\s+)?(\d+(?:\.\d+)?)\s*(?:\+|-\s*(\d+(?:\.\d+)?))?"
+    r"\s*(?:years?|yrs?)",
+    re.IGNORECASE,
+)
+_OPTIONAL_CONTEXT_RE = re.compile(
+    r"preferred|a\s+plus|bonus|nice\s+to\s+have|ideally", re.IGNORECASE
+)
+# "Our team has 20 years of experience ..." describes the company, not the candidate.
+_ABOUT_COMPANY_RE = re.compile(
+    r"(?<!\w)(?:we|our\s+\w+|the\s+(?:company|firm|team)|founders?)\s+(?:\w+\s+){0,2}"
+    r"(?:has|have|had|with|bring)\s+(?:over\s+|more\s+than\s+|nearly\s+|almost\s+)?$",
+    re.IGNORECASE,
+)
+# Titles that signal a role above entry level when the posting states no years.
+_SENIOR_TITLE_RE = re.compile(
+    r"(?<!\w)(?i:senior|sr\.?|staff|principal|lead|manager|director|head|architect|"
+    r"distinguished|vp)(?!\w)|(?<![\w/])(?:II|III|IV)(?![\w/])",
+)
+SENIOR_TITLE_MIN_YEARS = 3.0
 _CGPA_RE = re.compile(
     r"(?:min(?:imum)?\s+)?(?:c?gpa)\s*(?:of|>=|:)?\s*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?",
     re.IGNORECASE,
@@ -475,18 +503,41 @@ def _parse_experience_bounds(
             return 0.0, None, req_source.strip()
         return None, None, req_source.strip()
 
-    match = _EXPERIENCE_YEARS_RE.search(combined_text)
-    if match:
-        min_y = float(match.group(1))
-        max_y = float(match.group(2)) if match.group(2) else None
-        return min_y, max_y, match.group(0).strip()
+    stated = _stated_experience(combined_text)
+    if stated is not None:
+        return stated
 
-    title_lower = (job.title or "").lower()
+    title = job.title or ""
+    title_lower = title.lower()
     emp_lower = (job.employment_type or "").lower()
     if "intern" in title_lower or "intern" in emp_lower or "new grad" in title_lower:
         return 0.0, None, "Internship / New Grad"
 
+    if _SENIOR_TITLE_RE.search(title):
+        return SENIOR_TITLE_MIN_YEARS, None, f"Senior-level title ({title.strip()})"
+
     return None, None, None
+
+
+def _stated_experience(text: str) -> tuple[float, float | None, str] | None:
+    """The smallest required-years statement in ``text``, ignoring 'preferred' ones.
+
+    The smallest wins because postings often list alternatives ("3 years, or 1 year with a
+    Master's"); picking it avoids marking a reachable role as out of reach.
+    """
+    found: list[tuple[float, float | None, str]] = []
+    for pattern in (_EXPERIENCE_PHRASE_RE, _EXPERIENCE_OF_RE, _EXPERIENCE_YEARS_RE):
+        for match in pattern.finditer(text):
+            before = text[max(0, match.start() - 60) : match.start()]
+            context = before + text[match.end() : match.end() + 20]
+            if _OPTIONAL_CONTEXT_RE.search(context) or _ABOUT_COMPANY_RE.search(before):
+                continue
+            min_y = float(match.group(1))
+            max_y = float(match.group(2)) if match.group(2) else None
+            found.append((min_y, max_y, match.group(0).strip()))
+    if not found:
+        return None
+    return min(found, key=lambda item: item[0])
 
 
 def _check_experience_years(
