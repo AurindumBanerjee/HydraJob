@@ -59,6 +59,14 @@ def test_canonical_city(name: str | None, expected: str | None) -> None:
         ("London", None, "ABROAD", None),
         ("Hong Kong", None, "ABROAD", None),
         ("Manila - Philippines -   Manila,  1634 Philippines", None, "ABROAD", None),
+        ("São Paulo", None, "ABROAD", None),
+        ("Zürich, CH", None, "ABROAD", None),
+        ("Nashville, TN", None, "ABROAD", None),
+        ("Indiana, Indianapolis (+3 more)", None, "ABROAD", None),
+        ("Ontario - Remote", "REMOTE", "ABROAD_REMOTE", None),
+        ("Milan, Italy", None, "ABROAD", None),
+        # GIFT City is in Gujarat.
+        ("Gift City", None, "INDIA_OTHER", None),
         # Nothing recognisable.
         (None, None, "UNKNOWN", None),
         ("HQ", None, "UNKNOWN", None),

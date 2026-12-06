@@ -40,7 +40,7 @@ _EXPERIENCE_SIMPLE_RE = re.compile(
 # "5 years' relevant industry experience": up to six qualifier words may sit before "experience".
 _EXPERIENCE_PHRASE_RE = re.compile(
     r"(\d+(?:\.\d+)?)\s*(?:\+|-\s*(\d+(?:\.\d+)?))?\s*(?:years?|yrs?)(?:['’]s?)?"
-    r"(?:\s+[\w/,\-]+){0,7}?\s+experience",
+    r"(?:\s+[\w/,\-]+){0,12}?\s+experience",
     re.IGNORECASE,
 )
 # "experience of 3+ years", "experience: 2-4 years"
@@ -63,6 +63,9 @@ _SENIOR_TITLE_RE = re.compile(
     r"(?<!\w)(?i:senior|sr\.?|staff|principal|lead|manager|director|head|architect|"
     r"distinguished|vp)(?!\w)|(?<![\w/])(?:II|III|IV)(?![\w/])",
 )
+# "Intern", "Interns", "Internship" but not "International".
+_INTERN_RE = re.compile(r"(?<!\w)intern(?:ship)?s?(?!\w)", re.IGNORECASE)
+_TECHNICAL_STAFF_RE = re.compile(r"technical\s+staff", re.IGNORECASE)
 SENIOR_TITLE_MIN_YEARS = 3.0
 _CGPA_RE = re.compile(
     r"(?:min(?:imum)?\s+)?(?:c?gpa)\s*(?:of|>=|:)?\s*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?",
@@ -497,8 +500,8 @@ def _parse_experience_bounds(
             max_y = float(match.group(2)) if match.group(2) else None
             return min_y, max_y, req_source.strip()
         lower = req_source.lower()
-        entry_markers = ("intern", "fresher", "new grad", "entry", "0 year", "no experience")
-        if any(k in lower for k in entry_markers):
+        entry_markers = ("fresher", "new grad", "entry", "0 year", "no experience")
+        if _INTERN_RE.search(lower) or any(k in lower for k in entry_markers):
             return 0.0, None, req_source.strip()
         return None, None, req_source.strip()
 
@@ -509,10 +512,11 @@ def _parse_experience_bounds(
     title = job.title or ""
     title_lower = title.lower()
     emp_lower = (job.employment_type or "").lower()
-    if "intern" in title_lower or "intern" in emp_lower or "new grad" in title_lower:
+    if _INTERN_RE.search(title) or _INTERN_RE.search(emp_lower) or "new grad" in title_lower:
         return 0.0, None, "Internship / New Grad"
 
-    if _SENIOR_TITLE_RE.search(title):
+    # "Member of Technical Staff" is a title used at every level, not a staff-level role.
+    if _SENIOR_TITLE_RE.search(_TECHNICAL_STAFF_RE.sub("", title)):
         return SENIOR_TITLE_MIN_YEARS, None, f"Senior-level title ({title.strip()})"
 
     return None, None, None

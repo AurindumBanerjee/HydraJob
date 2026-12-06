@@ -67,7 +67,7 @@ _MONEY_RE = re.compile(
 # Amounts introduced like this are perks or marketing, not the job's pay.
 _NOT_PAY_BEFORE_RE = re.compile(
     r"stipend|allowance|reimburs|loan|wellness|budget|bonus|relocation|referral|discount|gift"
-    r"|voucher|insurance|coverage|matching|credit|grant|donat|fund|raised|valuation|revenue",
+    r"|voucher|insurance|coverage|matching|raised|valuation|revenue",
     re.IGNORECASE,
 )
 _BIG_AMOUNT_RE = re.compile(r"^\s*(?:million|billion|trillion|mn|bn)", re.IGNORECASE)
@@ -105,7 +105,7 @@ def _lpa(amount_inr: float) -> float:
 
 def _is_pay(text: str, match: re.Match[str]) -> bool:
     """Is this figure plausibly the role's pay, going by the words just before it?"""
-    before = text[max(0, match.start() - 60) : match.start()]
+    before = text[max(0, match.start() - 60) : match.start()].rsplit(". ", 1)[-1]
     return not _NOT_PAY_BEFORE_RE.search(before)
 
 
@@ -149,7 +149,12 @@ def find_salary(text: str | None, currency_hint: str | None = None) -> SalaryFig
             continue
         rate = INR_PER_UNIT[currency]
         candidates.append(
-            SalaryFigure(_lpa(low * rate), _lpa(high * rate), currency, match.group(0).strip())
+            SalaryFigure(
+                _lpa(low * rate),
+                _lpa(high * rate),
+                currency,
+                text[match.start() : match.start("tail")].strip(),
+            )
         )
 
     if not candidates and currency_hint:

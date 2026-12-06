@@ -41,6 +41,11 @@ LOCATION_CATEGORY_SCORES: dict[str, int] = {
     "ABROAD": 15,
 }
 
+# A title that resembles none of the preferred roles is a different kind of job (recruiting,
+# sales, strategy ...). It can still be listed, but never as GOOD or HIGH_PRIORITY.
+ROLE_MISMATCH_RELEVANCE = 30
+ROLE_MISMATCH_SCORE_CAP = 54
+
 # A role that states pay below the candidate's floor cannot rank above "REVIEW".
 PAY_BELOW_FLOOR_SCORE_CAP = 69
 
@@ -56,6 +61,27 @@ RecommendationType = Literal[
     "LOW_RELEVANCE",
     "INELIGIBLE",
 ]
+
+# Words that mark an engineering or research title even when it names none of the preferred roles
+# ("Member of Technical Staff", "Forward Deployed Engineer").
+_TECH_TITLE_WORDS = frozenset(
+    {
+        "engineer",
+        "engineers",
+        "developer",
+        "scientist",
+        "researcher",
+        "programmer",
+        "software",
+        "sde",
+        "swe",
+        "quant",
+        "quantitative",
+        "technologist",
+    }
+)
+_TECH_TITLE_PHRASES = ("technical staff", "machine learning", "deep learning")
+TECH_TITLE_RELEVANCE_FLOOR = 50
 
 _SENIOR_DISQUALIFIERS = (
     "staff engineer",
@@ -139,6 +165,24 @@ def _normalize_skill_set(skills: Sequence[str]) -> dict[str, str]:
 
 def _tokenize(text: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9+#]{2,}", text.lower())}
+
+
+# Words in a title that say nothing about what the job is.
+_GENERIC_TITLE_WORDS = frozenset(
+    {"development", "senior", "junior", "associate", "lead", "intern", "and", "the", "for", "of"}
+)
+
+
+def _same_word(a: str, b: str) -> bool:
+    """Equal, or one is the start of the other ("quant" and "quantitative")."""
+    if a == b:
+        return True
+    short, long_ = sorted((a, b), key=len)
+    return len(short) >= 5 and long_.startswith(short)
+
+
+def _shared_words(a: set[str], b: set[str]) -> int:
+    return sum(1 for word in b if any(_same_word(word, other) for other in a))
 
 
 def recommend_best_resume(
@@ -310,12 +354,20 @@ def _score_role_relevance(profile: ProfileSnapshot, job: JobRequirementsSnapshot
         role_lower = role.lower()
         if role_lower in title_lower or title_lower in role_lower:
             return 95
-        role_tokens = _tokenize(role)
+        role_tokens = _tokenize(role) - _GENERIC_TITLE_WORDS
         if role_tokens:
-            overlap = len(title_tokens & role_tokens) / len(role_tokens)
+            overlap = _shared_words(title_tokens - _GENERIC_TITLE_WORDS, role_tokens) / len(
+                role_tokens
+            )
             best_overlap = max(best_overlap, overlap)
 
-    return max(25, min(95, round(30 + 65 * best_overlap)))
+    relevance = max(25, min(95, round(30 + 65 * best_overlap)))
+    is_tech_title = bool(title_tokens & _TECH_TITLE_WORDS) or any(
+        phrase in title_lower for phrase in _TECH_TITLE_PHRASES
+    )
+    if is_tech_title:
+        relevance = max(relevance, TECH_TITLE_RELEVANCE_FLOOR)
+    return relevance
 
 
 def _score_location_component(eligibility: EligibilityResult) -> int:
@@ -369,6 +421,20 @@ def _apply_pay_cap(
     if pay_status == "BELOW_FLOOR" and score > PAY_BELOW_FLOOR_SCORE_CAP:
         return PAY_BELOW_FLOOR_SCORE_CAP, _recommendation_for_score(
             PAY_BELOW_FLOOR_SCORE_CAP, eligibility_status
+        )
+    return score, recommendation
+
+
+def _apply_role_cap(
+    score: int,
+    recommendation: RecommendationType,
+    eligibility_status: EligibilityStatus,
+    role_relevance: int,
+) -> tuple[int, RecommendationType]:
+    """A title unlike any preferred role is held to LOW_RELEVANCE."""
+    if role_relevance <= ROLE_MISMATCH_RELEVANCE and score > ROLE_MISMATCH_SCORE_CAP:
+        return ROLE_MISMATCH_SCORE_CAP, _recommendation_for_score(
+            ROLE_MISMATCH_SCORE_CAP, eligibility_status
         )
     return score, recommendation
 
@@ -428,6 +494,9 @@ def evaluate_job(
         final_score, recommendation, eligibility.status, pay.status
     )
     final_score, recommendation = _apply_abroad_cap(final_score, recommendation, eligibility)
+    final_score, recommendation = _apply_role_cap(
+        final_score, recommendation, eligibility.status, r_score
+    )
 
     strengths: list[str] = []
     concerns: list[str] = []
@@ -579,6 +648,9 @@ async def aevaluate_job(
     )
     final_score, recommendation = _apply_abroad_cap(
         final_score, recommendation, baseline.eligibility_details
+    )
+    final_score, recommendation = _apply_role_cap(
+        final_score, recommendation, baseline.eligibility_status, components.role_relevance
     )
     pay_concerns = [c for c in baseline.concerns if "LPA floor" in c]
 

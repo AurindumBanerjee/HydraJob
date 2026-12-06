@@ -183,3 +183,17 @@ def test_markdown_refresh_writes_the_file(monkeypatch: pytest.MonkeyPatch, tmp_p
     api = FakeApi(last_refresh_at=None)
     _run_refresh(monkeypatch, api, output_format="markdown", out=str(target))
     assert "# HydraJob digest" in target.read_text(encoding="utf-8")
+
+
+def test_identical_openings_collapse_to_one_row_with_a_count() -> None:
+    scored = [
+        (_job("1", "Associate Consultant"), _evaluation(70)),
+        (_job("2", "Associate Consultant"), _evaluation(70)),
+        (_job("3", "Associate Consultant", location="Pune"), _evaluation(70)),
+    ]
+    text = cli.render_markdown_digest(
+        scored=scored, companies=COMPANIES, runs=[], since=None, top=10, today=date(2026, 12, 6)
+    )
+    assert text.count("Associate Consultant") == 2  # Bengaluru (x2) and Pune
+    assert "(x2)" in text
+    assert "Worth a look (2 of 2)" in text

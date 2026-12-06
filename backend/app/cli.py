@@ -173,6 +173,25 @@ def _notes_links(notes_dir: str, company_names: set[str]) -> dict[str, str]:
     return links
 
 
+def _collapse_repeats(
+    pairs: list[tuple[dict[str, Any], dict[str, Any]]], companies: dict[str, str]
+) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], dict[int, int]]:
+    """One row per company, title and location; boards often list the same opening several times."""
+    first: dict[tuple[str, str, str], tuple[dict[str, Any], dict[str, Any]]] = {}
+    counts: dict[tuple[str, str, str], int] = {}
+    for job, evaluation in pairs:
+        key = (
+            companies.get(job.get("company_id"), ""),
+            str(job.get("title", "")).strip().lower(),
+            str(job.get("location") or "").strip().lower(),
+        )
+        counts[key] = counts.get(key, 0) + 1
+        first.setdefault(key, (job, evaluation))
+    kept = list(first.values())
+    repeats = {id(first[key][0]): count for key, count in counts.items() if count > 1}
+    return kept, repeats
+
+
 def _cell(text: str) -> str:
     return text.replace("|", "/").replace("\n", " ").strip()
 
@@ -200,12 +219,19 @@ def render_markdown_digest(
     def company_of(job: dict[str, Any]) -> str:
         return companies.get(job.get("company_id"), "") or "?"
 
+    n_eligible, n_uncertain, n_ineligible = len(eligible), len(uncertain), len(ineligible)
+    eligible, repeats = _collapse_repeats(eligible, companies)
+    uncertain, more_repeats = _collapse_repeats(uncertain, companies)
+    repeats.update(more_repeats)
+
     def table(pairs: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[str]:
         lines = ["| Score | Role | Company | Location | Flags |", "|---:|---|---|---|---|"]
         for job, evaluation in pairs:
             title = _cell(job.get("title", "?"))
             url = job.get("canonical_url") or job.get("application_url")
             role = f"[{title}]({url})" if url else title
+            if id(job) in repeats:
+                role += f" (x{repeats[id(job)]})"
             lines.append(
                 f"| {_score(evaluation)} | {role} | {_cell(company_of(job))} | "
                 f"{_cell(job.get('location') or '')} | {_cell(_flags(evaluation))} |"
@@ -216,7 +242,7 @@ def render_markdown_digest(
         f"# HydraJob digest, {today:%Y-%m-%d}",
         "",
         f"New jobs {when}: **{len(scored)}** "
-        f"({len(eligible)} eligible, {len(uncertain)} to check, {len(ineligible)} ineligible). "
+        f"({n_eligible} eligible, {n_uncertain} to check, {n_ineligible} ineligible). "
         f"Sources scanned: {len(runs)}, failed: {len(failed)}.",
         "",
     ]

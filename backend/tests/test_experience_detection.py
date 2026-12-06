@@ -107,3 +107,22 @@ def test_no_sponsorship_boilerplate_only_blocks_roles_outside_india() -> None:
 def test_an_explicit_citizenship_requirement_blocks_even_in_india() -> None:
     result = _auth("Bengaluru, India", "", explicit="Must be a US Citizen")
     assert result.status == "FAIL"
+
+
+def test_member_of_technical_staff_is_not_a_senior_title() -> None:
+    assert _check("Member of Technical Staff").status == "NOT_SPECIFIED"
+    assert _check("Staff Software Engineer").status == "FAIL"
+
+
+def test_international_is_not_an_internship() -> None:
+    result = _check(
+        "Senior Applied Scientist, Search Relevance International",
+        "- 6+ years of building machine learning models for business application experience",
+    )
+    assert result.status == "FAIL"
+    assert _check("Machine Learning Intern, International Team").status == "PASS"
+
+
+def test_long_requirement_phrases_are_read() -> None:
+    text = "6+ years of building machine learning models for business application experience"
+    assert _check("Applied Scientist", text).status == "FAIL"
