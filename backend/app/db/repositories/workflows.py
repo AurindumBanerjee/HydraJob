@@ -39,12 +39,12 @@ from app.services.email import (
 from app.services.matching import aevaluate_job, generate_application_tasks
 from app.services.matching.snapshots import job_snapshot, profile_snapshot, resume_snapshots
 from app.services.scraping import (
+    DedupIndex,
     DiscoveredJobSummary,
     ExistingJobFingerprint,
     ExtractedJobData,
     SSRFValidationError,
     canonicalize_job_url,
-    compute_dedup_decision,
     extract_domain,
     extract_job_from_html,
     extract_job_with_ollama,
@@ -128,36 +128,36 @@ def _resolve_or_create_company(
     return company
 
 
-def _load_existing_fingerprints(db: Session) -> list[ExistingJobFingerprint]:
-    jobs = list(db.scalars(select(Job).where(Job.is_archived.is_(False))).all())
-    if not jobs:
-        return []
-    company_map = {
-        c.id: c.name for c in db.scalars(select(Company)).all()
-    }
-    refs = list(db.scalars(select(JobSourceReference)).all())
-    refs_by_job: dict[UUID, list[tuple[str, str]]] = {}
-    for ref in refs:
-        if ref.source_external_id:
-            refs_by_job.setdefault(ref.job_id, []).append(
-                ("source", ref.source_external_id)
-            )
+def _fingerprint(
+    job: Job, company_name: str | None, refs: list[tuple[str, str]]
+) -> ExistingJobFingerprint:
+    return ExistingJobFingerprint(
+        job_id=str(job.id),
+        canonical_url=job.canonical_url,
+        external_id=job.external_job_id,
+        source_references=refs,
+        company=company_name,
+        title=job.title,
+        normalized_title=job.normalized_title,
+        location=job.location,
+        normalized_location=job.normalized_location,
+        description=job.description,
+    )
 
-    return [
-        ExistingJobFingerprint(
-            job_id=str(j.id),
-            canonical_url=j.canonical_url,
-            external_id=j.external_job_id,
-            source_references=refs_by_job.get(j.id, []),
-            company=company_map.get(j.company_id),
-            title=j.title,
-            normalized_title=j.normalized_title,
-            location=j.location,
-            normalized_location=j.normalized_location,
-            description=j.description,
-        )
-        for j in jobs
-    ]
+
+def build_dedup_index(db: Session) -> DedupIndex:
+    """Index every stored job once; a scan reuses it for all of its listings."""
+    jobs = list(db.scalars(select(Job).where(Job.is_archived.is_(False))).all())
+    company_map = {c.id: c.name for c in db.scalars(select(Company)).all()}
+    source_types = {s.id: s.adapter_name for s in db.scalars(select(CompanySource)).all()}
+    refs_by_job: dict[UUID, list[tuple[str, str]]] = {}
+    for ref in db.scalars(select(JobSourceReference)).all():
+        if ref.source_external_id:
+            source_type = source_types.get(ref.source_id, "source") if ref.source_id else "source"
+            refs_by_job.setdefault(ref.job_id, []).append((source_type, ref.source_external_id))
+    return DedupIndex(
+        [_fingerprint(j, company_map.get(j.company_id), refs_by_job.get(j.id, [])) for j in jobs]
+    )
 
 
 def upsert_extracted_job(
@@ -171,8 +171,13 @@ def upsert_extracted_job(
     source_type: str | None = None,
     external_id: str | None = None,
     raw_payload: dict[str, Any] | None = None,
+    dedup_index: DedupIndex | None = None,
 ) -> tuple[Job, bool, bool]:
-    """Deduplicate and upsert a Job + JobSourceReference from extracted metadata."""
+    """Deduplicate and upsert a Job + JobSourceReference from extracted metadata.
+
+    Pass ``dedup_index`` (from ``build_dedup_index``) when upserting many jobs in a row; it is
+    kept up to date as jobs are added.
+    """
     now = utc_now()
     ext_id = external_id or extracted.external_job_id
     title = (extracted.title or "Untitled Role").strip()[:300]
@@ -184,8 +189,8 @@ def upsert_extracted_job(
         fallback_url=source_url,
     )
 
-    fingerprints = _load_existing_fingerprints(db)
-    decision = compute_dedup_decision(
+    index = dedup_index if dedup_index is not None else build_dedup_index(db)
+    decision = index.decide(
         canonical_url=canonical_url,
         source_type=source_type,
         external_id=ext_id,
@@ -193,7 +198,6 @@ def upsert_extracted_job(
         title=title,
         location=extracted.location,
         description=extracted.description,
-        existing_jobs=fingerprints,
     )
 
     if decision.is_duplicate and decision.matched_job_id:
@@ -211,6 +215,10 @@ def upsert_extracted_job(
                 existing_job.normalized_location = crud.normalize_text(extracted.location)[:200]
                 changed = True
             if existing_job.missing_scan_count > 0:
+                # A job the scans closed (3 misses) that is listed again is open again.
+                if existing_job.missing_scan_count >= 3 and existing_job.status == "CLOSED":
+                    existing_job.status = "ACTIVE"
+                    existing_job.is_active = True
                 existing_job.missing_scan_count = 0
                 changed = True
             existing_job.last_seen_at = now
@@ -238,6 +246,7 @@ def upsert_extracted_job(
             else:
                 existing_ref.last_seen_at = now
             db.flush()
+            index.add_reference(str(existing_job.id), source_type, ext_id)
             return existing_job, False, True
 
     norm_title = crud.normalize_text(title)[:300]
@@ -295,6 +304,8 @@ def upsert_extracted_job(
         )
     )
     db.flush()
+    refs = [(source_type or "source", ext_id)] if ext_id else []
+    index.add(_fingerprint(job, company.name, refs))
     return job, True, False
 
 
@@ -486,9 +497,7 @@ async def evaluate_job_and_create_tasks(
     db.add(evaluation)
 
     existing_tasks = list(
-        db.scalars(
-            select(Task).where(Task.job_id == job.id, Task.is_archived.is_(False))
-        ).all()
+        db.scalars(select(Task).where(Task.job_id == job.id, Task.is_archived.is_(False))).all()
     )
     existing_types = {t.task_type for t in existing_tasks}
     existing_titles = {t.title for t in existing_tasks}
@@ -575,6 +584,7 @@ async def scan_single_source(
                 config=source.config_json,
             )
 
+        dedup_index = build_dedup_index(db)
         seen_job_ids: set[UUID] = set()
         jobs_new = 0
         jobs_updated = 0
@@ -594,6 +604,7 @@ async def scan_single_source(
                 source_type=adapter.name,
                 external_id=summary.external_id,
                 raw_payload=summary.raw_payload,
+                dedup_index=dedup_index,
             )
             seen_job_ids.add(job.id)
             if is_new:
@@ -605,9 +616,7 @@ async def scan_single_source(
         # that were absent from this scan; mark CLOSED only once missing_scan_count >= 3.
         linked_job_ids = set(
             db.scalars(
-                select(JobSourceReference.job_id).where(
-                    JobSourceReference.source_id == source.id
-                )
+                select(JobSourceReference.job_id).where(JobSourceReference.source_id == source.id)
             ).all()
         )
         for linked_id in linked_job_ids - seen_job_ids:
@@ -690,9 +699,7 @@ def _job_matches_search(job: Job, company_name: str, search: JobSearch) -> bool:
         c.lower() in comp_l for c in search.included_companies
     ):
         return False
-    if search.excluded_companies and any(
-        c.lower() in comp_l for c in search.excluded_companies
-    ):
+    if search.excluded_companies and any(c.lower() in comp_l for c in search.excluded_companies):
         return False
 
     return True
@@ -710,9 +717,7 @@ async def execute_search_run(db: Session, *, search: JobSearch) -> IngestionRun:
     db.flush()
 
     active_jobs = list(
-        db.scalars(
-            select(Job).where(Job.is_archived.is_(False), Job.is_active.is_(True))
-        ).all()
+        db.scalars(select(Job).where(Job.is_archived.is_(False), Job.is_active.is_(True))).all()
     )
     companies = {c.id: c.name for c in db.scalars(select(Company)).all()}
 
@@ -760,9 +765,7 @@ async def process_email_message(
 ) -> EmailMessage:
     """Idempotently classify, match, and optionally update application status from email."""
     existing = db.scalars(
-        select(EmailMessage).where(
-            EmailMessage.gmail_message_id == payload.gmail_message_id
-        )
+        select(EmailMessage).where(EmailMessage.gmail_message_id == payload.gmail_message_id)
     ).first()
     if existing is not None:
         return existing
@@ -785,9 +788,7 @@ async def process_email_message(
         )
 
     apps = list(
-        db.scalars(
-            select(JobApplication).where(JobApplication.is_archived.is_(False))
-        ).all()
+        db.scalars(select(JobApplication).where(JobApplication.is_archived.is_(False))).all()
     )
     jobs = {j.id: j for j in db.scalars(select(Job)).all()}
     companies = {c.id: c for c in db.scalars(select(Company)).all()}

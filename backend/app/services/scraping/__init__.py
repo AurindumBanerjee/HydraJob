@@ -18,6 +18,7 @@ from app.services.scraping.adapters import (
 )
 from app.services.scraping.deduplicator import (
     DedupDecision,
+    DedupIndex,
     ExistingJobFingerprint,
     compute_dedup_decision,
     compute_description_similarity,
@@ -64,6 +65,7 @@ __all__ = [
     "DiscoveredJobSummary",
     "DomainRateLimiter",
     "RobotsDisallowedError",
+    "DedupIndex",
     "ExistingJobFingerprint",
     "ExtractedJobData",
     "GenericHtmlAdapter",
