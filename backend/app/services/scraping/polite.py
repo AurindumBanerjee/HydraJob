@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urlsplit
 
 from app.core.config import get_settings
@@ -191,6 +192,8 @@ async def polite_fetch(
     *,
     timeout: float = 15.0,
     max_bytes: int = 5_000_000,
+    method: str = "GET",
+    json_body: Any = None,
 ) -> SafeFetchResult:
     """Fetch ``url`` after a robots.txt check and a per-domain cooldown."""
     crawl_delay = await check_robots(url)
@@ -204,4 +207,6 @@ async def polite_fetch(
             timeout=timeout,
             max_bytes=max_bytes,
             headers={"User-Agent": USER_AGENT, "Accept": "application/json, text/html;q=0.9"},
+            method=method,
+            json_body=json_body,
         )

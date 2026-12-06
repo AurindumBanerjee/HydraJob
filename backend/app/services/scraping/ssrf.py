@@ -3,6 +3,7 @@
 import ipaddress
 import re
 import socket
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -230,8 +231,16 @@ async def safe_fetch_url(
     max_bytes: int = 5_000_000,
     resolve_dns: bool = True,
     headers: dict[str, str] | None = None,
+    method: str = "GET",
+    json_body: Any = None,
 ) -> SafeFetchResult:
-    """Fetch a URL while validating initial target and every redirect hop against SSRF."""
+    """Fetch a URL while validating initial target and every redirect hop against SSRF.
+
+    ``method`` may be GET or POST; ``json_body`` is sent as the JSON request body.
+    """
+    method = method.upper()
+    if method not in {"GET", "POST"}:
+        raise SSRFValidationError(f"Unsupported HTTP method {method!r}; only GET/POST allowed.")
     current_url = validate_safe_url(url, resolve_dns=resolve_dns)
     redirect_chain: list[str] = []
     visited: set[str] = set()
@@ -244,9 +253,11 @@ async def safe_fetch_url(
                 raise SSRFValidationError("Redirect loop detected.")
             visited.add(current_url)
 
-            response = await http_client.get(
+            response = await http_client.request(
+                method,
                 current_url,
                 headers=headers,
+                json=json_body if method == "POST" else None,
                 timeout=timeout,
                 follow_redirects=False,
             )
@@ -257,6 +268,8 @@ async def safe_fetch_url(
                     response.headers["location"],
                     resolve_dns=resolve_dns,
                 )
+                if response.status_code not in {307, 308}:
+                    method = "GET"  # 301/302/303 turn a POST into a body-less GET
                 redirect_chain.append(current_url)
                 current_url = next_url
                 continue

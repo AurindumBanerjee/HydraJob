@@ -581,3 +581,31 @@ async def test_domain_rate_limiter_enforces_cooldown_and_concurrency() -> None:
     async with limiter.acquire("https://other.example/jobs/1"):
         pass
     assert sleeps == [2.0]
+
+
+async def test_safe_fetch_posts_json_and_downgrades_post_on_redirect() -> None:
+    seen: list[tuple[str, str, bytes]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.content))
+        if request.url.path == "/jobs":
+            return httpx.Response(302, headers={"Location": "https://careers.example.com/moved"})
+        return httpx.Response(200, text="{}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await safe_fetch_url(
+            "https://careers.example.com/jobs",
+            client=client,
+            resolve_dns=False,
+            method="POST",
+            json_body={"limit": 20},
+        )
+
+    assert seen[0][0] == "POST"
+    assert b'"limit"' in seen[0][2]
+    assert seen[1][:2] == ("GET", "/moved")  # 302 drops the method and the body
+
+
+async def test_safe_fetch_rejects_other_methods() -> None:
+    with pytest.raises(SSRFValidationError):
+        await safe_fetch_url("https://careers.example.com/x", method="DELETE", resolve_dns=False)
