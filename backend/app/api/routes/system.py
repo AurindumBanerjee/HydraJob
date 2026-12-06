@@ -51,7 +51,9 @@ async def get_system_status(
     local_tz = ZoneInfo(settings.TZ)
     now_local = now_utc.astimezone(local_tz)
 
-    overall_status = "ok" if (db_ok and ollama_result.reachable) else "degraded"
+    # Ollama is optional in v1 (compose `llm` profile), so only the database
+    # decides overall health. Ollama's own state is still reported below.
+    overall_status = "ok" if db_ok else "degraded"
 
     return SystemStatusResponse(
         status=overall_status,

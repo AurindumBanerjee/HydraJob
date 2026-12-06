@@ -70,7 +70,7 @@ def test_system_status_all_healthy(
     assert "super-secret-value" not in response.text
 
 
-def test_system_status_degraded_when_ollama_unreachable(app, client: TestClient) -> None:
+def test_system_status_ok_when_only_ollama_unreachable(app, client: TestClient) -> None:
     mock_db = MagicMock()
     mock_db.execute.return_value = 1
 
@@ -92,7 +92,7 @@ def test_system_status_degraded_when_ollama_unreachable(app, client: TestClient)
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["status"] == "degraded"
+    assert payload["status"] == "ok"
     assert payload["services"]["database"]["status"] == "ok"
     assert payload["services"]["ollama"]["status"] == "unavailable"
     assert payload["services"]["ollama"]["model_available"] is None
