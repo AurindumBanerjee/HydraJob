@@ -1,7 +1,8 @@
 # ==============================================================================
 # HydraJob Company Career-Page Seed Registry (Phase 4)
 # ==============================================================================
-# Contains all 19 seed companies across Technology, AI, and Quantitative Finance.
+# Seed companies across Technology, AI, Fintech and Quantitative Finance. Entries
+# with verified: true point at a public ATS board that was checked to return jobs.
 #
 # Governance & Safety Rules:
 # - Never invent or guess unverified ATS API endpoints (Greenhouse/Lever/Ashby).
@@ -167,12 +168,13 @@ sources:
   - name: "Tower Research Capital"
     industry: "Quantitative Finance"
     website: "https://www.tower-research.com/"
-    career_url: "https://www.tower-research.com/open-positions"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Inspect embedded ATS board via source onboarding test."
+    career_url: "https://job-boards.greenhouse.io/towerresearchcapital"
+    adapter: "greenhouse"
+    board_token: "towerresearchcapital"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (90 at check time, 11 in India, mostly Gurgaon)."
 
   - name: "D. E. Shaw"
     industry: "Quantitative Finance"
@@ -192,17 +194,18 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Verify public career opportunities page structure before activating."
+    notes: "Checked 2026-12-06: Greenhouse board token optiver is valid but empty (0 jobs), so careers are served elsewhere. Needs a page inspection."
 
   - name: "IMC"
     industry: "Quantitative Finance"
     website: "https://www.imc.com/"
-    career_url: "https://www.imc.com/us/careers"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Verify regional career listings (US/EU/APAC) and ATS adapter."
+    career_url: "https://job-boards.greenhouse.io/imc"
+    adapter: "greenhouse"
+    board_token: "imc"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (142 at check time, 15 in India, Mumbai). Board also lists event posts."
 
   - name: "Quadeye"
     industry: "Quantitative Finance"
@@ -213,3 +216,180 @@ sources:
     active: false
     status: "NEEDS_CONFIGURATION"
     notes: "Verify live careers URL and extraction method before activating."
+
+  # --- Added in Step 2 (verified public ATS boards) -----------------------------
+  - name: "Hudson River Trading"
+    industry: "Quantitative Finance"
+    website: "https://www.hudsonrivertrading.com/"
+    career_url: "https://job-boards.greenhouse.io/wehrtyou"
+    adapter: "greenhouse"
+    board_token: "wehrtyou"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (86 at check time, 2 in India). Greenhouse token is wehrtyou."
+
+  - name: "Jump Trading"
+    industry: "Quantitative Finance"
+    website: "https://www.jumptrading.com/"
+    career_url: "https://job-boards.greenhouse.io/jumptrading"
+    adapter: "greenhouse"
+    board_token: "jumptrading"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (80 at check time, 3 in India)."
+
+  - name: "Stripe"
+    industry: "Fintech"
+    website: "https://stripe.com/"
+    career_url: "https://job-boards.greenhouse.io/stripe"
+    adapter: "greenhouse"
+    board_token: "stripe"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (750 at check time, 43 in India)."
+
+  - name: "Razorpay"
+    industry: "Fintech"
+    website: "https://razorpay.com/"
+    career_url: "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited"
+    adapter: "greenhouse"
+    board_token: "razorpaysoftwareprivatelimited"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (16 at check time, 12 in India). Greenhouse token is razorpaysoftwareprivatelimited."
+
+  - name: "Groww"
+    industry: "Fintech"
+    website: "https://groww.in/"
+    career_url: "https://job-boards.greenhouse.io/groww"
+    adapter: "greenhouse"
+    board_token: "groww"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (9 at check time, 9 in India)."
+
+  - name: "CRED"
+    industry: "Fintech"
+    website: "https://cred.club/"
+    career_url: "https://jobs.lever.co/cred"
+    adapter: "lever"
+    board_token: "cred"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Lever board API returns jobs (11 at check time, 10 in India)."
+
+  - name: "Coinbase"
+    industry: "Fintech"
+    website: "https://www.coinbase.com/"
+    career_url: "https://job-boards.greenhouse.io/coinbase"
+    adapter: "greenhouse"
+    board_token: "coinbase"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (259 at check time, 8 in India)."
+
+  - name: "Meesho"
+    industry: "Technology"
+    website: "https://www.meesho.com/"
+    career_url: "https://jobs.lever.co/meesho"
+    adapter: "lever"
+    board_token: "meesho"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Lever board API returns jobs (60 at check time, 59 in India)."
+
+  - name: "Airbnb"
+    industry: "Technology"
+    website: "https://www.airbnb.com/"
+    career_url: "https://job-boards.greenhouse.io/airbnb"
+    adapter: "greenhouse"
+    board_token: "airbnb"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (191 at check time, 9 in India)."
+
+  - name: "Datadog"
+    industry: "Technology"
+    website: "https://www.datadoghq.com/"
+    career_url: "https://job-boards.greenhouse.io/datadog"
+    adapter: "greenhouse"
+    board_token: "datadog"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (392 at check time, 6 in India)."
+
+  - name: "MongoDB"
+    industry: "Technology"
+    website: "https://www.mongodb.com/"
+    career_url: "https://job-boards.greenhouse.io/mongodb"
+    adapter: "greenhouse"
+    board_token: "mongodb"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (432 at check time, 73 in India)."
+
+  - name: "Rubrik"
+    industry: "Technology"
+    website: "https://www.rubrik.com/"
+    career_url: "https://job-boards.greenhouse.io/rubrik"
+    adapter: "greenhouse"
+    board_token: "rubrik"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (230 at check time, 38 in India)."
+
+  - name: "Figma"
+    industry: "Technology"
+    website: "https://www.figma.com/"
+    career_url: "https://job-boards.greenhouse.io/figma"
+    adapter: "greenhouse"
+    board_token: "figma"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (132 at check time, 2 in India)."
+
+  - name: "Notion"
+    industry: "Technology"
+    website: "https://www.notion.so/"
+    career_url: "https://jobs.ashbyhq.com/notion"
+    adapter: "ashby"
+    board_token: "notion"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Ashby board API returns jobs (177 at check time, 2 in India)."
+
+  - name: "Glean"
+    industry: "AI"
+    website: "https://www.glean.com/"
+    career_url: "https://job-boards.greenhouse.io/gleanwork"
+    adapter: "greenhouse"
+    board_token: "gleanwork"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (116 at check time, 16 in India). Greenhouse token is gleanwork."
+
+  - name: "Sarvam AI"
+    industry: "AI"
+    website: "https://www.sarvam.ai/"
+    career_url: "https://jobs.ashbyhq.com/sarvam"
+    adapter: "ashby"
+    board_token: "sarvam"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Ashby board API returns jobs (47 at check time, 47 in India)."
