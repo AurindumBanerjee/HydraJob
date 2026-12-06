@@ -29,6 +29,9 @@ class UserProfile(Base, TimestampMixin):
     preferred_locations: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     excluded_locations: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     work_authorization: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    experience_years: Mapped[float | None] = mapped_column(Float, nullable=True)
+    min_salary_lpa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    remote_in_india_ok: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
 class Resume(Base, TimestampMixin):

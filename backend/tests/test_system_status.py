@@ -134,7 +134,7 @@ def test_alembic_baseline_migration_upgrade_and_downgrade(tmp_path: Path) -> Non
     alembic_cfg.set_main_option("sqlalchemy.url", db_url)
 
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_current_head() == "20261114_0002"
+    assert script.get_current_head() == "20261206_0003"
 
     command.upgrade(alembic_cfg, "head")
     engine = create_engine(db_url)

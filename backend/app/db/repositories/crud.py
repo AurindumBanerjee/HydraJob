@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import HydraJobError
 from app.db.base import utc_now
+from app.db.default_profile import DEFAULT_PROFILE
 from app.db.models import (
     ApplicationEvent,
     Company,
@@ -89,42 +90,7 @@ def get_or_seed_profile(db: Session) -> UserProfile:
     if profile is not None:
         return profile
 
-    profile = UserProfile(
-        name="HydraJob Candidate",
-        education="B.Tech in Computer Science and Engineering, IIT Jodhpur",
-        degree="B.Tech",
-        branch="Computer Science and Engineering",
-        university="IIT Jodhpur",
-        graduation_year=2027,
-        experience_summary="Data Science Intern at InfoEdge",
-        projects=[
-            "Script-Identifier",
-            "TinyML",
-            "ANN in C",
-            "Smart Surveillance",
-            "Company-Knowledge Model Research",
-        ],
-        skills=[
-            "Python",
-            "C++",
-            "SQL",
-            "PyTorch",
-            "Machine Learning",
-            "NLP",
-            "LLMs",
-            "RAG",
-            "Computer Vision",
-            "Model Fine-tuning",
-        ],
-        preferred_roles=[
-            "Machine Learning Engineer",
-            "Data Scientist",
-            "AI Engineer",
-            "Software Engineer",
-        ],
-        preferred_locations=[],
-        excluded_locations=[],
-    )
+    profile = UserProfile(**DEFAULT_PROFILE)
     db.add(profile)
     db.commit()
     db.refresh(profile)

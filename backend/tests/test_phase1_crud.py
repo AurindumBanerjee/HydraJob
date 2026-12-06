@@ -21,7 +21,15 @@ def test_profile_seed_and_update_and_resumes(client: TestClient) -> None:
     assert profile["graduation_year"] == 2027
     assert "InfoEdge" in profile["experience_summary"]
     assert "PyTorch" in profile["skills"]
-    assert "TinyML" in profile["projects"]
+    assert any(project.startswith("Delphion") for project in profile["projects"])
+    assert profile["cgpa"] == 9.17
+    assert profile["min_salary_lpa"] == 20.0
+    assert profile["remote_in_india_ok"] is True
+    for city in ("Mumbai", "Bombay", "Bengaluru", "Bangalore", "Gurugram", "Gurgaon", "Delhi"):
+        assert city in profile["preferred_locations"]
+    # Skills never include tools the candidate has not used.
+    banned = {"databricks", "snowflake", "bigquery", "langgraph", "react agent", "vertex ai"}
+    assert not banned & {skill.lower() for skill in profile["skills"]}
 
     put_res = client.put(
         "/api/v1/profile",
@@ -334,7 +342,7 @@ def test_alembic_phase1_to_8_migration_creates_all_tables(tmp_path: Path) -> Non
     alembic_cfg.set_main_option("sqlalchemy.url", db_url)
 
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_current_head() == "20261114_0002"
+    assert script.get_current_head() == "20261206_0003"
 
     command.upgrade(alembic_cfg, "head")
     engine = create_engine(db_url)

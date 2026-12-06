@@ -472,6 +472,9 @@ async def evaluate_job_and_create_tasks(
         preferred_locations=list(profile.preferred_locations),
         excluded_locations=list(profile.excluded_locations),
         work_authorizations=work_auths,
+        experience_years=profile.experience_years or 0.0,
+        min_salary_lpa=profile.min_salary_lpa,
+        remote_in_india_ok=profile.remote_in_india_ok,
     )
     resume_snapshots = [
         ResumeSnapshot(
@@ -497,6 +500,8 @@ async def evaluate_job_and_create_tasks(
         experience_requirement=job.experience_requirement,
         graduation_year_requirement=job.graduation_year_requirement,
         degree_requirement=job.degree_requirement,
+        salary_text=job.salary,
+        salary_currency=job.currency,
         required_skills=list(job.required_skills),
         preferred_skills=list(job.preferred_skills),
         responsibilities=list(job.responsibilities),

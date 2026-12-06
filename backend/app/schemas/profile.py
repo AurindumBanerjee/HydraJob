@@ -24,6 +24,9 @@ class UserProfileUpdate(BaseModel):
     preferred_locations: list[str] | None = None
     excluded_locations: list[str] | None = None
     work_authorization: str | None = Field(default=None, max_length=120)
+    experience_years: float | None = Field(default=None, ge=0.0, le=60.0)
+    min_salary_lpa: float | None = Field(default=None, ge=0.0, le=1000.0)
+    remote_in_india_ok: bool | None = None
 
 
 class UserProfileResponse(BaseModel):
@@ -47,6 +50,9 @@ class UserProfileResponse(BaseModel):
     preferred_locations: list[str] = Field(default_factory=list)
     excluded_locations: list[str] = Field(default_factory=list)
     work_authorization: str | None = None
+    experience_years: float | None = None
+    min_salary_lpa: float | None = None
+    remote_in_india_ok: bool = True
     created_at: datetime
     updated_at: datetime
 
