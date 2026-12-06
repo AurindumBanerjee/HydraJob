@@ -1,0 +1,131 @@
+{
+ "jobs": [
+  {
+   "id": "d085d2ec-0256-4ecf-b493-81ea34942e51",
+   "title": "Account Director, Digital Natives",
+   "department": "Go To Market",
+   "team": "Sales",
+   "employmentType": "FullTime",
+   "location": "Delhi, India",
+   "secondaryLocations": [
+    {
+     "location": "Mumbai, India",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "India",
+       "addressLocality": "Mumbai"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-09-10T06:21:47.936+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Hybrid",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Delhi",
+     "addressCountry": "India",
+     "addressLocality": "Delhi"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/openai/d085d2ec-0256-4ecf-b493-81ea34942e51",
+   "applyUrl": "https://jobs.ashbyhq.com/openai/d085d2ec-0256-4ecf-b493-81ea34942e51/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About the team</strong></p><p style=\"min-height:1.5em\">OpenAI\u2019s mission is to build safe artificial general intelligence (AGI) which benefits all of humanity. This long-term undertaking brings the world\u2019s best scientists, engineers, and business professionals into one lab together to accomplish this.</p><p style=\"min-height:1.5em\">In pursuit of this mission, our Go To Market (GTM) team is responsible for helping customers learn how to leverage and deploy our highly capable AI products across their business. The team is made of Sales, Solutions, Support, Mark",
+   "descriptionPlain": "About the team\n\nOpenAI\u2019s mission is to build safe artificial general intelligence (AGI) which benefits all of humanity. This long-term undertaking brings the world\u2019s best scientists, engineers, and business professionals into one lab together to accomplish this.\n\nIn pursuit of this mission, our Go To Market (GTM) team is responsible for helping customers learn how to leverage and deploy our highly capable AI products across their business. The team is made of Sales, Solutions, Support, Marketing, and Partnership professionals that work together to create valuable solutions that will help bring"
+  },
+  {
+   "id": "bf036b23-cd23-46d0-a02f-4b1483f4698a",
+   "title": "Applied AI Engineer",
+   "department": "Go To Market",
+   "team": "Technical Success",
+   "employmentType": "FullTime",
+   "location": "Delhi, India",
+   "secondaryLocations": [
+    {
+     "location": "Mumbai, India",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "India",
+       "addressLocality": "Mumbai"
+      }
+     }
+    },
+    {
+     "location": "Bangalore - Remote",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "India",
+       "addressCountry": "India",
+       "addressLocality": "Bangalore"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-12-03T04:00:05.649+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Hybrid",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Delhi",
+     "addressCountry": "India",
+     "addressLocality": "Delhi"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/openai/bf036b23-cd23-46d0-a02f-4b1483f4698a",
+   "applyUrl": "https://jobs.ashbyhq.com/openai/bf036b23-cd23-46d0-a02f-4b1483f4698a/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About the Team</strong></p><p style=\"min-height:1.5em\">OpenAI\u2019s Applied AI Engineering team helps organizations turn frontier AI capabilities into safe, reliable, and high-impact production systems. We work with customer executives, product and engineering teams, security leaders, and transformation teams to identify valuable opportunities, accelerate technical implementation, and scale what works. Enterprise deployments are defined by complexity rather than any one industry: existing architectures, diverse data environments, security and governance requirem",
+   "descriptionPlain": "About the Team\n\nOpenAI\u2019s Applied AI Engineering team helps organizations turn frontier AI capabilities into safe, reliable, and high-impact production systems. We work with customer executives, product and engineering teams, security leaders, and transformation teams to identify valuable opportunities, accelerate technical implementation, and scale what works. Enterprise deployments are defined by complexity rather than any one industry: existing architectures, diverse data environments, security and governance requirements, multiple stakeholder groups, and organization-wide change. We turn le"
+  },
+  {
+   "id": "8fb1615c-34bf-47c4-a1d1-b7b2f836bbd3",
+   "title": "Technical Program Manager, Compute Infrastructure",
+   "department": "Technical Program Management",
+   "team": "Technical Program Management",
+   "employmentType": "FullTime",
+   "location": "San Francisco",
+   "secondaryLocations": [],
+   "publishedAt": "2026-11-05T02:20:02.702+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Hybrid",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "United States",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/openai/8fb1615c-34bf-47c4-a1d1-b7b2f836bbd3",
+   "applyUrl": "https://jobs.ashbyhq.com/openai/8fb1615c-34bf-47c4-a1d1-b7b2f836bbd3/application",
+   "descriptionHtml": "<h3><strong>About the Team</strong></h3><p style=\"min-height:1.5em\">The Compute Infrastructure team runs the GPU fleet and large-scale compute clusters that serve the models backing ChatGPT and the API, while also supporting training workloads for our next generation of models. We provide a unified platform for OpenAI teams to run production Applied AI and Research training workloads.</p><p style=\"min-height:1.5em\">Our work spans cloud providers, bare metal infrastructure, data centers, and the foundational services that make compute usable. We partner across Engineering, Research, Product, Ca",
+   "descriptionPlain": "ABOUT THE TEAM\n\nThe Compute Infrastructure team runs the GPU fleet and large-scale compute clusters that serve the models backing ChatGPT and the API, while also supporting training workloads for our next generation of models. We provide a unified platform for OpenAI teams to run production Applied AI and Research training workloads.\n\nOur work spans cloud providers, bare metal infrastructure, data centers, and the foundational services that make compute usable. We partner across Engineering, Research, Product, Capacity Planning, Finance, and Data Center Infrastructure to bring new capacity onl"
+  },
+  {
+   "id": "240d459b-696d-43eb-8497-fab3e56ecd9b",
+   "title": "Research Engineer",
+   "department": "Research",
+   "team": "Research",
+   "employmentType": "FullTime",
+   "location": "San Francisco",
+   "secondaryLocations": [],
+   "publishedAt": "2025-04-05T00:03:20.653+00:00",
+   "isListed": true,
+   "isRemote": null,
+   "workplaceType": null,
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "United States",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/openai/240d459b-696d-43eb-8497-fab3e56ecd9b",
+   "applyUrl": "https://jobs.ashbyhq.com/openai/240d459b-696d-43eb-8497-fab3e56ecd9b/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\">By applying to this role, you will be considered for Research Engineer roles across all teams at OpenAI.</p><p style=\"min-height:1.5em\"><strong>About the Role</strong></p><p style=\"min-height:1.5em\">As a Research Engineer here, you will be responsible for building AI systems that can perform previously impossible tasks or achieve unprecedented levels of performance. We're looking for people with solid engineering skills (for example designing, implementing, and improving a massive-scale distributed machine learning system), writing bug-free machine learning code, an",
+   "descriptionPlain": "By applying to this role, you will be considered for Research Engineer roles across all teams at OpenAI.\n\nAbout the Role\n\nAs a Research Engineer here, you will be responsible for building AI systems that can perform previously impossible tasks or achieve unprecedented levels of performance. We're looking for people with solid engineering skills (for example designing, implementing, and improving a massive-scale distributed machine learning system), writing bug-free machine learning code, and building the science behind the algorithms employed.\u00a0\n\nThe most outstanding deep learning results are i"
+  }
+ ],
+ "apiVersion": "1"
+}

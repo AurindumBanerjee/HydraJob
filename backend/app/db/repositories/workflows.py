@@ -614,7 +614,11 @@ async def scan_single_source(
         content = sample_content
         if content is None:
             listing_url = adapter.build_listing_url(source.career_url)
-            fetch_res = await safe_fetch_url(listing_url, timeout=15.0)
+            fetch_res = await safe_fetch_url(
+                listing_url,
+                timeout=adapter.listing_timeout,
+                max_bytes=adapter.listing_max_bytes,
+            )
             if fetch_res.status_code >= 400:
                 raise RuntimeError(f"Source returned HTTP {fetch_res.status_code}")
             content = fetch_res.text

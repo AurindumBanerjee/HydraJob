@@ -152,6 +152,10 @@ class JobSourceAdapter(ABC):
 
     name: str
     requires_browser: bool = False
+    # Limits used when fetching this adapter's listing page/feed. ATS JSON APIs that
+    # embed full job descriptions are far larger than a typical HTML career page.
+    listing_timeout: float = 15.0
+    listing_max_bytes: int = 5_000_000
 
     @abstractmethod
     def can_handle(self, url: str, content: str | None = None) -> bool:
@@ -193,6 +197,8 @@ class GreenhouseAdapter(JobSourceAdapter):
     """Adapter for Greenhouse public job board API and hosted job pages."""
 
     name = "greenhouse"
+    listing_timeout = 45.0
+    listing_max_bytes = 30_000_000
 
     def can_handle(self, url: str, content: str | None = None) -> bool:
         host = extract_domain(url)
@@ -313,6 +319,8 @@ class LeverAdapter(JobSourceAdapter):
     """Adapter for Lever public postings JSON API and hosted pages."""
 
     name = "lever"
+    listing_timeout = 45.0
+    listing_max_bytes = 30_000_000
 
     def can_handle(self, url: str, content: str | None = None) -> bool:
         host = extract_domain(url)
@@ -435,10 +443,26 @@ class LeverAdapter(JobSourceAdapter):
         return extracted
 
 
+def _ashby_location(item: dict[str, Any]) -> str | None:
+    """Join Ashby's primary location with any secondary locations (` | ` separated)."""
+    names: list[str] = []
+    primary = str(item.get("location") or "").strip()
+    if primary:
+        names.append(primary)
+    for extra in item.get("secondaryLocations") or []:
+        raw = extra.get("location") if isinstance(extra, dict) else extra
+        name = str(raw or "").strip()
+        if name and name not in names:
+            names.append(name)
+    return " | ".join(names) or None
+
+
 class AshbyAdapter(JobSourceAdapter):
     """Adapter for Ashby public job board API and hosted pages."""
 
     name = "ashby"
+    listing_timeout = 45.0
+    listing_max_bytes = 30_000_000
 
     def can_handle(self, url: str, content: str | None = None) -> bool:
         host = extract_domain(url)
@@ -498,7 +522,7 @@ class AshbyAdapter(JobSourceAdapter):
                             url=full_url,
                             canonical_url=canonicalize_job_url(full_url),
                             company=company_name,
-                            location=str(item.get("location") or "").strip() or None,
+                            location=_ashby_location(item),
                             department=str(item.get("department") or "").strip() or None,
                             employment_type=str(item.get("employmentType") or "").strip() or None,
                             workplace_type=workplace,

@@ -122,7 +122,11 @@ async def test_source(
         try:
             adapter_candidate = get_adapter(source.adapter_name)
             fetch_target = adapter_candidate.build_listing_url(source.career_url)
-            fetch_res = await safe_fetch_url(fetch_target, timeout=15.0)
+            fetch_res = await safe_fetch_url(
+                fetch_target,
+                timeout=adapter_candidate.listing_timeout,
+                max_bytes=adapter_candidate.listing_max_bytes,
+            )
             if fetch_res.status_code >= 400:
                 errors.append(f"Target returned HTTP {fetch_res.status_code}")
             else:
@@ -206,11 +210,14 @@ def list_source_jobs(
 ) -> PaginatedResponse[JobResponse]:
     """List jobs discovered from a specific career source."""
     crud.get_source(db, source_id)
+    # Semi-join instead of JOIN + DISTINCT: Postgres cannot compare json columns,
+    # so SELECT DISTINCT over whole job rows fails there.
+    source_job_ids = select(JobSourceReference.job_id).where(
+        JobSourceReference.source_id == source_id
+    )
     stmt = (
         select(Job)
-        .join(JobSourceReference, JobSourceReference.job_id == Job.id)
-        .where(JobSourceReference.source_id == source_id, Job.is_archived.is_(False))
-        .distinct()
+        .where(Job.id.in_(source_job_ids), Job.is_archived.is_(False))
         .order_by(Job.last_seen_at.desc())
     )
     total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
