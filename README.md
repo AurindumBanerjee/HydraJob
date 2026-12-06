@@ -13,7 +13,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
 1. **Configure secrets**
    ```bash
    cp .env.example .env
-   python supporting_codes/generate_secrets.py   # paste output into .env
+   python scripts/generate_secrets.py   # paste output into .env
    ```
    Make sure `DATABASE_URL` uses the same password as `POSTGRES_PASSWORD`.
 
@@ -30,7 +30,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
 
 3. **Seed companies and searches**
    ```bash
-   python supporting_codes/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
+   python scripts/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
    ```
 
 4. **Activate sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources**, test each company, and activate those that pass. Seeds start inactive; 25 of the 35 in `config/company_sources.yaml` are verified and ready to activate (see [docs/sources.md](docs/sources.md)).
@@ -72,7 +72,7 @@ infra/          postgres-init scripts
 docs/           architecture, schema, setup, UI style guide
 figures/        architecture diagrams (topology SVG shows the v2 design)
 deploy/aws/     v2: production compose override, Caddyfile, AWS deployment guide
-supporting_codes/  local helper scripts (gitignored)
+scripts/         refresh.ps1, backup.ps1, generate_secrets.py, seed_initial_data.py, verify_compose.py
 to_delete/      archived/superseded files (gitignored), incl. n8n workflows
 ```
 

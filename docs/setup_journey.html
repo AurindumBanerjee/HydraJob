@@ -192,7 +192,7 @@
   <p class="section-lede">Every service reads one untracked <code>.env</code> file. Never commit it.</p>
   <div class="prose"><div class="sidenote">Exact steps</div><div class="prose-body">
     <pre class="code">cp .env.example .env
-python supporting_codes/generate_secrets.py</pre>
+python scripts/generate_secrets.py</pre>
     <div class="scroll"><table class="t">
       <tr><th>VARIABLE</th><th>VALUE</th><th>NOTES</th></tr>
       <tr><td class="m">APP_SECRET_KEY</td><td class="m">(from generate_secrets.py)</td><td>Required. Compose refuses to start without it.</td></tr>
@@ -239,7 +239,7 @@ curl -H "X-API-Key: &lt;APP_API_KEY&gt;" http://127.0.0.1:8000/api/v1/system/sta
   <div class="section-head"><div class="num">§ 05 / SOURCES</div><h2>Seed data &amp; activate career sources</h2></div>
   <p class="section-lede">Seeding is safe to repeat. Sources only start scanning once you activate them.</p>
   <div class="prose"><div class="sidenote">Seed, test, activate</div><div class="prose-body">
-    <pre class="code">python supporting_codes/seed_initial_data.py --apply \
+    <pre class="code">python scripts/seed_initial_data.py --apply \
   --api-base-url http://127.0.0.1:8000 --api-key "&lt;APP_API_KEY&gt;"</pre>
     <div class="steps">
       <div class="step"><div><h5>Open Career Sources</h5><p>In the dashboard, open <strong>Career Sources</strong>. Every seeded company starts inactive.</p></div></div>
@@ -343,7 +343,7 @@ cd dashboard &amp;&amp; python -m pytest -q tests</pre>
       <div class="cheat-card"><h4>OPTIONAL OLLAMA</h4><div class="big">qwen2.5:7b-instruct</div><div class="big-label">EXPLICIT DOWNLOAD</div><dl><dt>Start</dt> <dd>docker compose --profile llm up -d</dd><dt>Pull</dt> <dd>docker compose exec ollama ollama pull qwen2.5:7b-instruct</dd></dl></div>
       <div class="cheat-card"><h4>DB MIGRATIONS</h4><div class="big">Alembic head</div><div class="big-label">SCHEMA EVOLUTION</div><dl><dt>Upgrade</dt> <dd>docker compose exec backend alembic upgrade head</dd></dl></div>
       <div class="cheat-card"><h4>BACKUP</h4><div class="big">pg_dump</div><div class="big-label">INTO backups/</div><dl><dt>Dump</dt> <dd>docker compose exec -T postgres pg_dump -U hydrajob -Fc hydrajob</dd></dl></div>
-      <div class="cheat-card"><h4>HELPER SCRIPTS</h4><div class="big">supporting_codes/</div><div class="big-label">LOCAL ONLY</div><dl><dt>Secrets</dt> <dd>generate_secrets.py</dd><dt>Compose</dt> <dd>verify_compose.py</dd><dt>Seed</dt> <dd>seed_initial_data.py --apply</dd></dl></div>
+      <div class="cheat-card"><h4>HELPER SCRIPTS</h4><div class="big">scripts/</div><div class="big-label">TRACKED</div><dl><dt>Secrets</dt> <dd>generate_secrets.py</dd><dt>Compose</dt> <dd>verify_compose.py</dd><dt>Seed</dt> <dd>seed_initial_data.py --apply</dd></dl></div>
     </div>
   </div>
 </div>

@@ -113,7 +113,7 @@ docker compose version
    ```bash
    cp .env.example .env
    chmod 600 .env
-   python3 supporting_codes/generate_secrets.py
+   python3 scripts/generate_secrets.py
    ```
 3. Generate a Caddy bcrypt password hash for Basic Auth:
    ```bash
@@ -134,7 +134,7 @@ docker compose version
 5. Validate the merged production configuration:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile production config
-   python3 supporting_codes/verify_compose.py
+   python3 scripts/verify_compose.py
    ```
    Confirm `postgres`, `ollama`, `backend`, `dashboard`, and `n8n` have **no** published host ports and only `caddy` publishes `80` and `443`.
 6. Build and launch the production stack (all services use `restart: unless-stopped`):
@@ -147,7 +147,7 @@ docker compose version
    docker compose exec ollama ollama pull qwen2.5:7b-instruct
    docker compose exec ollama ollama list
    ```
-   Then seed initial companies/searches if desired (`python3 supporting_codes/seed_initial_data.py --apply`) and configure n8n `HydraJob X-API-Key` credentials per [n8n/README.md](../n8n/README.md).
+   Then seed initial companies/searches if desired (`python3 scripts/seed_initial_data.py --apply`) and configure n8n `HydraJob X-API-Key` credentials per [n8n/README.md](../n8n/README.md).
 
 ---
 

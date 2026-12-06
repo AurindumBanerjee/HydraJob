@@ -56,7 +56,7 @@ Paste individual job URLs for these (Add Job page or the API) to track a specifi
    `api.lever.co/v0/postings/<token>?mode=json`, `api.ashbyhq.com/posting-api/job-board/<token>`).
 2. Read the site's `robots.txt` and check the endpoint path is allowed.
 3. Add an entry to `config/company_sources.yaml`. Set `verified: true` only for an endpoint you
-   saw return jobs. Run `python supporting_codes/seed_initial_data.py --apply`.
+   saw return jobs. Run `python scripts/seed_initial_data.py --apply`.
 4. `POST /api/v1/sources/{id}/test`, then `/activate` if it returns sample jobs without errors.
 
 For a new site with its own JSON API, add a `JsonApiProfile` (request URL, items path, field

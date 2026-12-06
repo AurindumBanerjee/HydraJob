@@ -17,7 +17,7 @@ cp .env.example .env
 Generate cryptographically strong secrets and update `.env`:
 
 ```bash
-python supporting_codes/generate_secrets.py
+python scripts/generate_secrets.py
 ```
 
 Copy the generated values into `.env` for:
@@ -37,7 +37,7 @@ Before starting containers, verify the Compose files against `.env`:
 
 ```bash
 docker compose --env-file .env config
-python supporting_codes/verify_compose.py
+python scripts/verify_compose.py
 ```
 
 ## 3. Start Services Locally

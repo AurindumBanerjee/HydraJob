@@ -5,7 +5,7 @@
 # targeting Data Science, Machine Learning, LLM/NLP, and Software roles.
 #
 # Can be seeded via:
-#   python supporting_codes/seed_initial_data.py --apply
+#   python scripts/seed_initial_data.py --apply
 # Or managed directly from Dashboard -> Search Configuration (08_Search_Configuration.py).
 # ==============================================================================
 
