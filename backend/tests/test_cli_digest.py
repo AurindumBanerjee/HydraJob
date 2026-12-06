@@ -60,7 +60,7 @@ def test_markdown_digest_sections_and_escaping() -> None:
         today=date(2026, 12, 6),
     )
     assert text.startswith("# HydraJob digest, 2026-12-06")
-    assert "**3** (1 eligible, 1 to check, 1 ineligible)" in text
+    assert "**3** (1 eligible, 1 to check, 0 low relevance, 1 ineligible)" in text
     assert "## Worth a look (1 of 1)" in text and "## Needs checking (1 of 1)" in text
     assert "[ML Engineer / Platform](https://example.com/1)" in text  # a pipe would break the table
     assert "Pay below your 20 LPA" in text
@@ -197,3 +197,45 @@ def test_identical_openings_collapse_to_one_row_with_a_count() -> None:
     assert text.count("Associate Consultant") == 2  # Bengaluru (x2) and Pune
     assert "(x2)" in text
     assert "Worth a look (2 of 2)" in text
+
+
+def test_low_relevance_roles_are_counted_not_listed() -> None:
+    scored = [
+        (_job("1", "ML Engineer"), {**_evaluation(88), "recommendation": "HIGH_PRIORITY"}),
+        (_job("2", "HR Intern"), {**_evaluation(54), "recommendation": "LOW_RELEVANCE"}),
+    ]
+    text = cli.render_markdown_digest(
+        scored=scored, companies=COMPANIES, runs=[], since=None, top=10, today=date(2026, 12, 6)
+    )
+    assert "ML Engineer" in text and "HR Intern" not in text
+    assert "1 low relevance" in text
+
+
+def test_generic_vagueness_notes_are_not_shown_as_flags() -> None:
+    evaluation = _evaluation(
+        70,
+        "UNCERTAIN",
+        concerns=[
+            "Core academic and experience eligibility requirements are missing from the posting.",
+            "Missing/unconfirmed skills: Kubernetes.",
+        ],
+    )
+    assert cli._flags(evaluation) == "Missing/unconfirmed skills: Kubernetes."
+
+
+def test_skip_scan_reports_stored_jobs_and_does_not_record_a_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
+    scans: list[str] = []
+    original = api.handle
+
+    def spy(request: httpx.Request) -> httpx.Response:
+        if "scan-source" in request.url.path:
+            scans.append(request.url.path)
+        return original(request)
+
+    api.handle = spy  # type: ignore[method-assign]
+    _run_refresh(monkeypatch, api, skip_scan=True)
+    assert scans == []
+    assert api.marked is None

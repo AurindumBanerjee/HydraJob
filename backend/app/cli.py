@@ -32,6 +32,8 @@ import httpx
 DEFAULT_API = os.environ.get("HYDRAJOB_API_URL", "http://127.0.0.1:8000")
 DEFAULT_NOTES_DIR = os.environ.get("HYDRAJOB_NOTES_DIR", "")
 PAGE_SIZE = 200
+# Notes that say "the posting is vague", true of most postings and useless in a table cell.
+_GENERIC_CONCERNS = ("Core academic and experience", "Eligibility is uncertain for")
 # Digest sections: how much of each evaluation's text a table cell may carry.
 _FLAG_WIDTH = 110
 
@@ -133,7 +135,11 @@ def _score(evaluation: dict[str, Any]) -> int:
 
 def _flags(evaluation: dict[str, Any]) -> str:
     """The first concerns of an evaluation (pay below the floor, unverified skills ...)."""
-    concerns = [str(c) for c in (evaluation.get("concerns") or []) if c]
+    concerns = [
+        str(c)
+        for c in (evaluation.get("concerns") or [])
+        if c and not str(c).startswith(_GENERIC_CONCERNS)
+    ]
     text = " ".join(concerns[:2])
     return text if len(text) <= _FLAG_WIDTH else text[: _FLAG_WIDTH - 1].rstrip() + "…"
 
@@ -208,11 +214,18 @@ def render_markdown_digest(
 ) -> str:
     """The digest as a markdown document (what ``--format markdown`` writes)."""
     today = today or date.today()
-    eligible = [p for p in scored if p[1].get("eligibility_status") == "ELIGIBLE"]
+    relevant = [p for p in scored if p[1].get("recommendation") != "LOW_RELEVANCE"]
+    eligible = [p for p in relevant if p[1].get("eligibility_status") == "ELIGIBLE"]
     uncertain = [
-        p for p in scored if p[1].get("eligibility_status") not in {"ELIGIBLE", "INELIGIBLE"}
+        p for p in relevant if p[1].get("eligibility_status") not in {"ELIGIBLE", "INELIGIBLE"}
     ]
     ineligible = [p for p in scored if p[1].get("eligibility_status") == "INELIGIBLE"]
+    n_low = sum(
+        1
+        for p in scored
+        if p[1].get("recommendation") == "LOW_RELEVANCE"
+        and p[1].get("eligibility_status") != "INELIGIBLE"
+    )
     failed = [r for r in runs if r.get("status") == "FAILED"]
     when = f"since {since.astimezone():%Y-%m-%d %H:%M}" if since else "all active jobs"
 
@@ -242,7 +255,8 @@ def render_markdown_digest(
         f"# HydraJob digest, {today:%Y-%m-%d}",
         "",
         f"New jobs {when}: **{len(scored)}** "
-        f"({n_eligible} eligible, {n_uncertain} to check, {n_ineligible} ineligible). "
+        f"({n_eligible} eligible, {n_uncertain} to check, {n_low} low relevance, "
+        f"{n_ineligible} ineligible). "
         f"Sources scanned: {len(runs)}, failed: {len(failed)}.",
         "",
     ]
@@ -282,6 +296,7 @@ def refresh(
     output_format: str = "text",
     out: str | None = None,
     notes_dir: str = "",
+    skip_scan: bool = False,
 ) -> int:
     look_back = all_jobs or since is not None
     with _client(api, timeout) as client:
@@ -300,7 +315,7 @@ def refresh(
         )
 
         companies = {c["id"]: c.get("name", "") for c in _all_items(client, "/companies")}
-        runs = _scan_sources(client, companies, scan_timeout)
+        runs = [] if skip_scan else _scan_sources(client, companies, scan_timeout)
         failed = [r for r in runs if r.get("status") == "FAILED"]
         print(
             f"Sources scanned: {len(runs)}"
@@ -309,10 +324,16 @@ def refresh(
             f"  updated: {sum(r.get('jobs_updated', 0) for r in runs)}"
             f"  failed: {len(failed)}"
         )
-        if not runs:
+        if skip_scan:
+            print("  Scanning skipped; reporting on what is already stored.")
+        elif not runs:
             print("  No active sources. Activate some in the dashboard (Career Sources).")
 
-        searches = [x for x in _items(client, "/searches") if x.get("is_active", True)]
+        searches = (
+            []
+            if skip_scan
+            else [x for x in _items(client, "/searches") if x.get("is_active", True)]
+        )
         for search in searches:
             r = client.post(f"/discovery/run-search/{search['id']}")
             if r.is_success:
@@ -349,7 +370,7 @@ def refresh(
                 print(f"  {r.get('source_id')}: {(r.get('errors') or ['unknown'])[0]}")
 
         # A run where every source failed learned nothing, so it must not move the cut-off.
-        if not look_back and not (runs and len(failed) == len(runs)):
+        if not look_back and not skip_scan and not (runs and len(failed) == len(runs)):
             client.post(
                 "/discovery/mark-refreshed", json={"since": cutoff.isoformat() if cutoff else None}
             )
@@ -379,6 +400,11 @@ def main(argv: list[str] | None = None) -> int:
     window.add_argument(
         "--all", dest="all_jobs", action="store_true", help="Report every active job; a look-back"
     )
+    p.add_argument(
+        "--skip-scan",
+        action="store_true",
+        help="Do not scan sources or run searches; just score and report what is stored",
+    )
     p.add_argument("--format", dest="output_format", choices=["text", "markdown"], default="text")
     p.add_argument(
         "--out",
@@ -404,6 +430,7 @@ def main(argv: list[str] | None = None) -> int:
             output_format=args.output_format,
             out=args.out,
             notes_dir=args.notes_dir,
+            skip_scan=args.skip_scan,
         )
     except httpx.HTTPError as exc:
         print(
