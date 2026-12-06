@@ -29,7 +29,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Complex dynamic portal; run source inspection before activating."
+    notes: "Checked 2026-12-06: robots.txt disallows /about/careers/applications/jobs/results, the only listing page. Stays inactive; add jobs by pasting individual URLs."
 
   - name: "Microsoft"
     industry: "Technology"
@@ -39,37 +39,37 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Dynamic careers portal; verify permitted feed or Playwright config."
+    notes: "Checked 2026-12-06: robots.txt allows /api/pcsx (apply.careers.microsoft.com) but the first request returned 429, so no automated scan. Stays inactive."
 
   - name: "Amazon"
     industry: "Technology"
     website: "https://www.amazon.com/"
     career_url: "https://www.amazon.jobs/"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Verify public search endpoint or Playwright selector configuration."
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: amazon.jobs search.json filtered to India and the software-development, machine-learning-science and data-science categories (446 roles, 5 pages of 100). The unfiltered India list is about 2000 mostly warehouse roles. robots.txt allows it."
 
   - name: "NVIDIA"
     industry: "Technology"
     website: "https://www.nvidia.com/"
-    career_url: "https://www.nvidia.com/en-us/about-nvidia/careers/"
-    adapter: "browser_rendered"
+    career_url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"
+    adapter: "workday"
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "External ATS redirect; inspect career page to detect exact ATS."
+    notes: "Workday JSON search works from curl (checked 2026-12-06) but the host answers our HTTP client with 429 on robots.txt, so scans are skipped. Not worked around. Retry later or from another network."
 
   - name: "Adobe"
     industry: "Technology"
     website: "https://www.adobe.com/"
-    career_url: "https://www.adobe.com/careers.html"
-    adapter: "browser_rendered"
+    career_url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"
+    adapter: "workday"
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "External ATS portal; verify adapter compatibility before activating."
+    notes: "Workday JSON search works from curl (checked 2026-12-06) but the host answers our HTTP client with 429 on robots.txt, so scans are skipped. Not worked around. Retry later or from another network."
 
   - name: "Apple"
     industry: "Technology"
@@ -79,37 +79,37 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "JS-rendered Apple Jobs portal; requires inspection and validation."
+    notes: "Checked 2026-12-06: JS-rendered site, search needs a browser session and robots.txt could not be read reliably. Stays inactive."
 
   - name: "Atlassian"
     industry: "Technology"
     website: "https://www.atlassian.com/"
     career_url: "https://www.atlassian.com/company/careers/all-jobs"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Verify public JSON/HTML structure via source test before activating."
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public feed https://www.atlassian.com/endpoint/careers/listings (209 roles, 21 in India). Links go to Atlassian's applicant portal; the /company/careers/detail pages are disallowed by robots.txt and are not fetched."
 
   - name: "Salesforce"
     industry: "Technology"
     website: "https://www.salesforce.com/"
-    career_url: "https://careers.salesforce.com/"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Dynamic careers portal; inspect before enabling scheduled scans."
+    career_url: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: Workday JSON search for India (257 roles, 13 pages of 20, about 3.5 minutes per scan at the 10 s cooldown). Workday lists have no descriptions, only title and location."
 
   - name: "Qualcomm"
     industry: "Technology"
     website: "https://www.qualcomm.com/"
-    career_url: "https://www.qualcomm.com/company/careers"
-    adapter: "browser_rendered"
+    career_url: "https://qualcomm.wd5.myworkdayjobs.com/External"
+    adapter: "workday"
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "External ATS portal; inspect and test extraction before activation."
+    notes: "Workday JSON search works from curl (checked 2026-12-06) but the host answers our HTTP client with 429 on robots.txt, so scans are skipped. Not worked around. Retry later or from another network. The Qualcomm site name is unconfirmed."
 
   # --- AI (4) -----------------------------------------------------------------
   - name: "OpenAI"
@@ -142,7 +142,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "JS-rendered Meta Careers portal; check robots.txt and adapter first."
+    notes: "Checked 2026-12-06: robots.txt states that automated collection needs written permission, and listings come from a JS GraphQL app. Stays inactive."
 
   - name: "Google DeepMind"
     industry: "AI"
@@ -159,11 +159,11 @@ sources:
     industry: "Quantitative Finance"
     website: "https://www.janestreet.com/"
     career_url: "https://www.janestreet.com/join-jane-street/open-roles/"
-    adapter: "generic_html"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Verify public open-roles page structure and rate limits before activating."
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public jobs feed https://www.janestreet.com/jobs/main.json (223 roles incl. new grad and internships, offices NYC/LDN/HKG/SGP; none in India). robots.txt allows it. Detail links are built from the job id."
 
   - name: "Tower Research Capital"
     industry: "Quantitative Finance"
@@ -184,17 +184,17 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Inspect public roles listing structure before enabling."
+    notes: "Checked 2026-12-06: robots.txt disallows /careers/open-roles. Stays inactive."
 
   - name: "Optiver"
     industry: "Quantitative Finance"
     website: "https://optiver.com/"
     career_url: "https://optiver.com/working-at-optiver/career-opportunities/"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: Greenhouse board token optiver is valid but empty (0 jobs), so careers are served elsewhere. Needs a page inspection."
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: the site's own jobs API (/en/api/v1/jobs) filtered to location=mumbai, its only India office (4 roles at check time). robots.txt allows it. The API ignores page parameters, so only the filtered list is used."
 
   - name: "IMC"
     industry: "Quantitative Finance"
@@ -215,7 +215,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Verify live careers URL and extraction method before activating."
+    notes: "Checked 2026-12-06: Next.js app whose listings load from /api/, which robots.txt disallows (also /job-apply). Stays inactive."
 
   # --- Added in Step 2 (verified public ATS boards) -----------------------------
   - name: "Hudson River Trading"
