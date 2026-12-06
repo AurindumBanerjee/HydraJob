@@ -1,0 +1,192 @@
+# Profile and scoring
+
+How HydraJob decides what is worth your time, what was checked on real postings, and what changed
+because of it. All numbers are from the live database on 2026-12-06: 25 active sources, 5,903 jobs.
+
+## The profile
+
+Stored in the database (Profile page, or `PUT /api/v1/profile`). A fresh database starts from
+`backend/app/db/default_profile.py`.
+
+| Field | Value |
+|---|---|
+| Degree | B.Tech Computer Science and Engineering, IIT Jodhpur, graduating 2027, CGPA 9.17 |
+| Experience | 0.5 years (InfoEdge internship, research internship, teaching assistant) |
+| Skills | Only what the resume and projects show. Nothing is added because a job asks for it. |
+| Preferred cities | Mumbai/Bombay, Bengaluru/Bangalore, Hyderabad, Pune, Gurugram/Gurgaon, Noida, Delhi |
+| Pay floor | 20 LPA |
+| Remote | Fine if it is within India |
+| Excluded places | None |
+| Resume | `OffCampus` PDF, uploaded and read for skills |
+
+## How a score is made
+
+Every job gets five component scores (0 to 100):
+
+```
+score = 0.30 * eligibility + 0.30 * technical fit + 0.20 * experience fit
+      + 0.10 * role relevance + 0.10 * location
+```
+
+Then three rules can only lower it:
+
+| Rule | Effect | Why |
+|---|---|---|
+| Any hard check failed (graduation year, degree, CGPA, years of experience, work authorization, excluded place) | Ineligible, score at most 40 | A role you cannot apply to is not "high relevance" however well the skills fit |
+| Onsite outside India, or remote for another country only | At most 64 (`ABROAD_SCORE_CAP`) | You want India. They stay visible as "review". |
+| Stated pay below your floor | At most 69 (`PAY_BELOW_FLOOR_SCORE_CAP`) | Flagged in the concerns |
+| Title unlike any preferred role (recruiting, sales, strategy ...) | At most 54, "low relevance" (`ROLE_MISMATCH_SCORE_CAP`) | Role relevance is only 10% of the score, so it could not stop a non-engineering role reaching 90 |
+
+Bands: 85+ high priority, 70+ good, 55+ review, below that low relevance.
+
+Constants live at the top of `backend/app/services/matching/scorer.py`, so they are easy to tune.
+
+### Location
+
+Each location becomes one of seven categories, and the category sets the location score:
+
+| Category | Score | Example |
+|---|---|---|
+| Preferred city | 100 | "India - Bangalore", "Gurgaon", "Delhi, India \| Mumbai, India" |
+| India remote | 90 | "Remote - India" |
+| India, other city | 65 | "Chennai, India", "Gift City" |
+| Remote, country not stated | 60 | "Remote" |
+| Unknown | 45 | "Multiple Locations" |
+| Remote, another country | 15 | "Remote - US", "Ontario - Remote" |
+| Onsite abroad | 15 | "New York", "Sao Paulo", "Nashville, TN" |
+
+Spelling variants are handled (Bombay/Mumbai, Bangalore/Bengaluru, Gurgaon/Gurugram), accents are
+ignored ("São Paulo"), and a job listed in both India and abroad counts as India.
+
+### Experience and seniority
+
+- Years are read from phrases like "3+ years of non-internship professional software development
+  experience", "experience of 4+ years", "5-7 years experience". Up to 12 words may sit between
+  "years" and "experience".
+- If a posting gives several figures, the smallest wins ("3 years, or 1 year with a Master's").
+- Figures marked preferred, a plus, or ideal are ignored, and so are statements about the company
+  ("our founders have 20 years of experience").
+- With no years stated, a senior-looking title counts as a 3-year requirement: Senior, Sr., Staff,
+  Principal, Lead, Manager, Director, Head, Architect, Experienced, or a trailing II/III/IV.
+  "Member of Technical Staff" is not treated as senior.
+- "Intern" means intern, interns or internship, never "International".
+
+### Pay
+
+Only text that names a currency, LPA, lakh or crore counts. Foreign amounts are converted at fixed
+rough rates, just enough to tell whether a range is far above or below 20 LPA. Perks and marketing
+are ignored: stipends, allowances, bonuses, loan sizes, "raised $150 million", "customers 1,000 to
+5,000 employees". Internship stipends are never compared with the floor.
+
+### Skills
+
+Skills the job names that you have are "matched". Skills it names that your profile does not show
+are listed as "missing/unconfirmed" in the concerns. Nothing is ever assumed.
+
+## What the 20-evaluation check found
+
+I scored all 5,903 jobs offline, sampled across the categories, and read the postings behind them.
+The first pass found real problems; each one became a fix with a regression test.
+
+| Found | Fix |
+|---|---|
+| Amazon "Senior SDE" and "SDE II" scored 96 and "eligible": "3+ years of non-internship professional software development experience" was not read | Longer phrases and seniority titles (above) |
+| "Senior Applied Scientist, Search Relevance **International**" passed as an internship | Whole-word intern match |
+| Business Strategist, GTM Strategy, Recruiter and Account Executive roles scored 85 to 90 | Role-mismatch cap, prefix matching ("quant" = "quantitative"), engineering-title floor, generic words ignored ("development", "data", "research") |
+| Onsite roles in the US and Europe ranked next to Bengaluru roles | Abroad cap, many more foreign cities and US states recognised |
+| Pay: "$1,500 per year" learning stipend, "loans up to 5 lakh", and "customers 1,000" (read as "rs 1,000") all became "below your floor" | Perk and marketing filter, word boundary before currency words |
+| "Unable to sponsor" boilerplate marked India roles as US-restricted | Only applies outside India, unless the job's own authorization field says so |
+| MongoDB, Stripe, Jump, HRT and Tower each showed one job instead of 80 to 750 | Link `?gh_jid=` is the job id on company-hosted Greenhouse pages and was being stripped, merging whole boards. Fixed. |
+
+### The 20 evaluations, after the fixes
+
+| # | Role | Where | Score | Result | What it shows |
+|---|---|---|---:|---|---|
+| 1 | IMC, Site Reliability Engineer | Mumbai | 92 | Eligible, high priority | Preferred city, skills match, Kubernetes flagged as unconfirmed |
+| 2 | Amazon, Applied Scientist I (BRP) | Bengaluru | 85 | Uncertain, high priority | The posting states no degree or years, so eligibility stays "uncertain" rather than "eligible" |
+| 3 | Sarvam AI, Platform Engineer, AI Infrastructure | Bengaluru, Chennai | 79 | Uncertain, good | Kubernetes flagged |
+| 4 | Sarvam AI, ML Ops Engineer | Delhi | 85 | Uncertain, high priority | vLLM, Docker, fine-tuning match; Kubernetes flagged |
+| 5 | Rubrik, Sales Specialist, Unstructured Data | India/ASEAN | 54 | Low relevance | India city rank, but a sales title |
+| 6 | Rubrik, Sales Specialist, Identity | India | 54 | Low relevance | Same |
+| 7 | Meesho, Recruitment Coordinator (Trainee) | Bangalore | 54 | Low relevance | Preferred city does not rescue the wrong kind of job |
+| 8 | Salesforce, Account Executive | Gurgaon | 54 | Low relevance | Same |
+| 9 | Amazon, Oracle Applications Functional Analyst | Hyderabad | 54 | Eligible, low relevance | Eligible on paper, wrong job family |
+| 10 | OpenAI, Robotics Test Engineer | San Francisco | 64 | Review (capped) | Skills fit, onsite abroad |
+| 11 | Anthropic, Research Engineer / Scientist, Alignment | San Francisco | 64 | Review (capped) | Same; pay in range |
+| 12 | Anthropic, Research Counsel | San Francisco | 54 | Low relevance | A legal role, not research |
+| 13 | Meesho, Executive Assistant | Bangalore | 40 | Ineligible | Years of experience required |
+| 14 | Amazon, SDE, RBS Tech | Bengaluru | 40 | Ineligible | "Non-internship professional experience" requirement |
+| 15 | Tower Research, Quantitative Developer | Gurgaon | 40 | Ineligible | "Minimum of 2 years" stated. The "25+ year track record" about the firm was ignored. |
+| 16 | MongoDB, Senior Manager, Regional Employee Experience | Gurugram | 32 | Ineligible | Degree level and years |
+| 17 | Amazon, Data Scientist, EU Prime Marketing Analytics | Bengaluru | 40 | Ineligible | Master's required |
+| 18 | Airbnb, Senior Support Specialist, Premium | Gurugram | 40 | Ineligible | Pay ₹10.9 to 13.4 LPA, below the 20 LPA floor, flagged |
+| 19 | MongoDB, Technical Services Engineer | Bengaluru | 73 | Uncertain, good | C#, AWS, Java, MongoDB and GCP flagged as unconfirmed |
+| 20 | Tower Research, Experienced Quantitative Trader | Multiple locations | 40 | Ineligible | "Experienced" in the title; this scored 78 "good" before the fix |
+
+### Where the whole set landed
+
+| | Jobs |
+|---|---:|
+| Ineligible | 4,401 |
+| Low relevance | 762 |
+| Review | 702 |
+| Good | 25 |
+| High priority | 13 |
+
+Of the 38 good or high priority jobs, 36 are in India. 4,401 ineligible is most of the set because
+most postings are senior or abroad, and a student with 0.5 years of experience fails "N+ years"
+almost everywhere; the interesting part is the 38 at the top.
+
+Only 22 jobs are plainly "eligible"; 1,472 are "uncertain". That is deliberate: most postings do
+not state a degree, year or years of experience, and the scorer does not guess.
+
+Pay is stated in only about a quarter of postings (1,547 meet the floor, 1 is below it, 4,157 say
+nothing). The one below-floor case is Airbnb India. Amazon, Sarvam and the Indian trading firms
+rarely publish pay, so for most Indian roles "pay unknown" is the honest answer.
+
+## Rules versus a local model (Ollama)
+
+Eight of the 20 were scored again with `qwen2.5:7b-instruct` through Ollama on this laptop's CPU
+(Intel i5-1240P, no discrete GPU), capped at 8 threads.
+
+| Job | Rules | Ollama |
+|---|---:|---:|
+| IMC, Site Reliability Engineer | 89 | 79 |
+| Amazon, Applied Scientist I (BRP) | 85 | 76 |
+| Sarvam, Platform Engineer, AI Infrastructure | 79 | 76 |
+| Sarvam, ML Ops Engineer | 81 | 74 |
+| Rubrik, Sales Specialist, Unstructured Data | 67 | 54 |
+| Amazon, Oracle Applications Functional Analyst | 54 | 54 |
+| Anthropic, Research Engineer, Alignment | 64 | 64 |
+| Amazon, SDE, RBS Tech (ineligible) | 40 | 40 |
+
+(The rules column is from the run just before the final role-relevance tweak; the rules now give
+Rubrik 54.)
+
+What the comparison showed:
+
+- **Ranking barely changes.** The same jobs end up at the top, and the model's ineligible answer
+  is overridden by the rule engine anyway: eligibility is always decided by the rules.
+- **The model is stricter on experience** (it gave 60 to 75 where the rules gave 98 for a posting
+  with no stated requirement), so its scores run 3 to 13 points lower.
+- **It reads the job better.** It listed requirements the keyword list has no word for (GPU
+  scheduling, reinforcement learning, Triton, "Oracle e-Business Suite") and rated the sales
+  role as irrelevant, which the rules now do too after the role-relevance fix.
+- **Its "missing skills" are free text.** They include phrases such as "complex shared
+  codebases", not skills you could verify against your profile.
+- **It is slow here.** 2 to 3 minutes per job (average 146 s), CPU near 60% for the whole run.
+  6,000 jobs would take about 10 days, so it cannot be the default.
+
+Decision: the rule engine scores everything. Use Ollama as a second opinion on the few jobs you
+are about to act on (`refresh --use-ollama` only evaluates new jobs, so keep daily runs small).
+If Ollama is down, the evaluation falls back to the rules and says so.
+
+## Tuning and repeating the check
+
+Every tuned behaviour has a test: `test_experience_detection.py`, `test_score_caps.py`,
+`test_salary.py`, `test_locations.py`, `test_dedup_index.py`.
+
+To redo the check after a change, score the stored jobs in-process with `evaluate_job` (it only
+needs the API's job, profile and resume records; nothing is written to the database), then read
+a sample of each category against its posting. That keeps thousands of evaluations and tasks out
+of the live database while the rules are still being tuned.
