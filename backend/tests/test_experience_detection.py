@@ -63,6 +63,7 @@ def test_company_history_is_not_a_requirement() -> None:
         "Staff Machine Learning Engineer",
         "Principal Engineer",
         "Engineering Manager, Infrastructure",
+        "Experienced Quantitative Trader",
     ],
 )
 def test_senior_titles_without_stated_years_fail(title: str) -> None:

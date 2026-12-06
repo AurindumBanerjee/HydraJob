@@ -120,3 +120,11 @@ def test_real_pay_statements_still_count(text: str, low: float, high: float) -> 
     figure = find_salary(text)
     assert figure is not None
     assert (figure.low_lpa, figure.high_lpa) == (low, high)
+
+
+def test_a_perk_in_the_previous_sentence_does_not_hide_the_pay_range() -> None:
+    text = "Benefits, and Employee Travel Credits. India Annual Pay Range ₹1,090,000—₹1,340,000 INR"
+    figure = find_salary(text)
+    assert figure is not None and figure.high_lpa == 13.4
+    result = _assess(description=text)
+    assert result.status == "BELOW_FLOOR"

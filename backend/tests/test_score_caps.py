@@ -133,3 +133,18 @@ def test_a_shared_generic_word_does_not_make_a_sales_role_relevant() -> None:
     result = evaluate_job(profile=profile, job=_titled("Sales Development Representative"))
     assert result.component_scores.role_relevance <= 30
     assert result.recommendation == "LOW_RELEVANCE"
+
+
+def test_data_or_research_alone_do_not_make_a_role_relevant() -> None:
+    profile = _profile()
+    profile.preferred_roles = ["Data Scientist", "Research Engineer"]
+    for title in ("Sales Specialist, Unstructured Data", "Research Counsel"):
+        result = evaluate_job(profile=profile, job=_titled(title))
+        assert result.component_scores.role_relevance <= 30, title
+    # The full phrase still matches.
+    assert (
+        evaluate_job(
+            profile=profile, job=_titled("Data Scientist, Ads")
+        ).component_scores.role_relevance
+        == 95
+    )

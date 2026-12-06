@@ -169,7 +169,20 @@ def _tokenize(text: str) -> set[str]:
 
 # Words in a title that say nothing about what the job is.
 _GENERIC_TITLE_WORDS = frozenset(
-    {"development", "senior", "junior", "associate", "lead", "intern", "and", "the", "for", "of"}
+    {
+        "development",
+        "senior",
+        "junior",
+        "associate",
+        "lead",
+        "intern",
+        "and",
+        "the",
+        "for",
+        "of",
+        "data",
+        "research",
+    }
 )
 
 

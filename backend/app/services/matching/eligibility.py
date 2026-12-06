@@ -61,7 +61,7 @@ _ABOUT_COMPANY_RE = re.compile(
 # Titles that signal a role above entry level when the posting states no years.
 _SENIOR_TITLE_RE = re.compile(
     r"(?<!\w)(?i:senior|sr\.?|staff|principal|lead|manager|director|head|architect|"
-    r"distinguished|vp)(?!\w)|(?<![\w/])(?:II|III|IV)(?![\w/])",
+    r"distinguished|vp|experienced)(?!\w)|(?<![\w/])(?:II|III|IV)(?![\w/])",
 )
 # "Intern", "Interns", "Internship" but not "International".
 _INTERN_RE = re.compile(r"(?<!\w)intern(?:ship)?s?(?!\w)", re.IGNORECASE)
