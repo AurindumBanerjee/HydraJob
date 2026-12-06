@@ -151,7 +151,9 @@ def test_robots_matching_follows_rfc_9309(robots: str, path: str, expected: bool
 
 
 def test_comments_and_crawl_delay_are_parsed() -> None:
-    rules = polite.parse_robots("# hi\nUser-agent: * # everyone\nCrawl-delay: 3\nDisallow: /x # no\n")
+    rules = polite.parse_robots(
+        "# hi\nUser-agent: * # everyone\nCrawl-delay: 3\nDisallow: /x # no\n"
+    )
     assert rules.crawl_delay == 3.0
     assert rules.allows("/x") is False
 
