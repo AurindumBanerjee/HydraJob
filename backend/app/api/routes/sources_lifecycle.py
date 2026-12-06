@@ -26,7 +26,7 @@ from app.services.scraping import (
     canonicalize_job_url,
     get_adapter,
     inspect_and_recommend_adapter,
-    safe_fetch_url,
+    polite_fetch,
     validate_safe_url,
 )
 
@@ -122,7 +122,7 @@ async def test_source(
         try:
             adapter_candidate = get_adapter(source.adapter_name)
             fetch_target = adapter_candidate.build_listing_url(source.career_url)
-            fetch_res = await safe_fetch_url(
+            fetch_res = await polite_fetch(
                 fetch_target,
                 timeout=adapter_candidate.listing_timeout,
                 max_bytes=adapter_candidate.listing_max_bytes,

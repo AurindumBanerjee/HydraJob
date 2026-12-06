@@ -54,6 +54,7 @@ from app.services.scraping import (
     extract_job_from_html,
     extract_job_with_ollama,
     get_adapter,
+    polite_fetch,
     safe_fetch_url,
     validate_safe_url,
 )
@@ -614,7 +615,7 @@ async def scan_single_source(
         content = sample_content
         if content is None:
             listing_url = adapter.build_listing_url(source.career_url)
-            fetch_res = await safe_fetch_url(
+            fetch_res = await polite_fetch(
                 listing_url,
                 timeout=adapter.listing_timeout,
                 max_bytes=adapter.listing_max_bytes,

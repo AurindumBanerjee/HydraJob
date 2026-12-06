@@ -33,7 +33,7 @@ def test_source_jobs_listed_once_after_repeated_scans(client: TestClient) -> Non
         )
 
     with patch(
-        "app.db.repositories.workflows.safe_fetch_url",
+        "app.db.repositories.workflows.polite_fetch",
         new=AsyncMock(side_effect=fake_fetch),
     ):
         first = client.post(f"/api/v1/discovery/scan-source/{source['id']}").json()

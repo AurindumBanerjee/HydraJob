@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.db import models  # noqa: F401
 from app.db.base import Base
 from app.main import create_app
+from app.services.scraping.polite import reset_polite_state
 
 
 @pytest.fixture(autouse=True)
@@ -21,9 +22,14 @@ def _reset_settings_cache(monkeypatch: pytest.MonkeyPatch) -> Generator[None, No
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.delenv("APP_API_KEY", raising=False)
     monkeypatch.delenv("APP_SECRET_KEY", raising=False)
+    # Scans in tests are mocked: no waiting between requests, no robots.txt lookups.
+    monkeypatch.setenv("SCRAPE_COOLDOWN_SECONDS", "0")
+    monkeypatch.setenv("SCRAPE_RESPECT_ROBOTS", "false")
     get_settings.cache_clear()
+    reset_polite_state()
     yield
     get_settings.cache_clear()
+    reset_polite_state()
 
 
 @pytest.fixture()

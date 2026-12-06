@@ -56,7 +56,7 @@ def test_scan_passes_adapter_limits_to_fetch(client: TestClient) -> None:
     source = _register_greenhouse_source(client, sample)
     fetch = AsyncMock(side_effect=lambda url, **_kw: _fetch_result(url, sample))
 
-    with patch("app.db.repositories.workflows.safe_fetch_url", new=fetch):
+    with patch("app.db.repositories.workflows.polite_fetch", new=fetch):
         response = client.post(f"/api/v1/discovery/scan-source/{source['id']}")
 
     assert response.status_code == 200, response.text
@@ -71,7 +71,7 @@ def test_source_test_passes_adapter_limits_to_fetch(client: TestClient) -> None:
     source = _register_greenhouse_source(client, sample)
     fetch = AsyncMock(side_effect=lambda url, **_kw: _fetch_result(url, sample))
 
-    with patch("app.api.routes.sources_lifecycle.safe_fetch_url", new=fetch):
+    with patch("app.api.routes.sources_lifecycle.polite_fetch", new=fetch):
         response = client.post(f"/api/v1/sources/{source['id']}/test", json={})
 
     assert response.status_code == 200, response.text

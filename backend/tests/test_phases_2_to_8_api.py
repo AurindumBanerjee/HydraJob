@@ -243,7 +243,7 @@ def test_source_onboarding_scan_closure_rule_failure_isolation_and_search(
         )
 
     with patch(
-        "app.db.repositories.workflows.safe_fetch_url",
+        "app.db.repositories.workflows.polite_fetch",
         new=AsyncMock(side_effect=fake_safe_fetch),
     ):
         scan_all = client.post("/api/v1/discovery/scan-all")

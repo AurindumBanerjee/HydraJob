@@ -38,6 +38,7 @@ from app.services.scraping.extractors import (
     fetch_with_playwright,
     html_to_plain_text,
 )
+from app.services.scraping.polite import RobotsDisallowedError, polite_fetch
 from app.services.scraping.rate_limiter import DomainRateLimiter
 from app.services.scraping.ssrf import (
     SafeFetchResult,
@@ -61,6 +62,7 @@ __all__ = [
     "DedupDecision",
     "DiscoveredJobSummary",
     "DomainRateLimiter",
+    "RobotsDisallowedError",
     "ExistingJobFingerprint",
     "ExtractedJobData",
     "GenericHtmlAdapter",
@@ -93,6 +95,7 @@ __all__ = [
     "normalize_company_name",
     "normalize_job_title",
     "normalize_location",
+    "polite_fetch",
     "safe_fetch_url",
     "validate_redirect_hop",
     "validate_safe_url",

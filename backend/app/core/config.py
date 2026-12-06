@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = ""
     OLLAMA_REQUEST_TIMEOUT: float = Field(default=10.0, gt=0)
 
+    SCRAPE_COOLDOWN_SECONDS: float = Field(default=10.0, ge=0)
+    SCRAPE_RESPECT_ROBOTS: bool = True
+
     TZ: str = "Asia/Kolkata"
     LOG_LEVEL: str = "INFO"
     API_V1_PREFIX: str = "/api/v1"
