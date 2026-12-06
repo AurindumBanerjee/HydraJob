@@ -16,6 +16,7 @@ from app.services.matching.eligibility import (
     ResumeSnapshot,
     evaluate_eligibility,
 )
+from app.services.matching.salary import assess_pay
 from app.services.scraping.extractors import extract_skills_from_text
 
 EVALUATION_VERSION = "v1.0"
@@ -27,6 +28,21 @@ SCORE_WEIGHTS: dict[str, float] = {
     "role_relevance": 0.10,
     "location": 0.10,
 }
+
+# Location score by category (see locations.LocationCategory): preferred cities rank highest,
+# other India locations and India-wide remote next, anything outside India lowest.
+LOCATION_CATEGORY_SCORES: dict[str, int] = {
+    "PREFERRED_CITY": 100,
+    "INDIA_REMOTE": 90,
+    "INDIA_OTHER": 65,
+    "REMOTE_UNSPECIFIED": 60,
+    "UNKNOWN": 45,
+    "ABROAD_REMOTE": 15,
+    "ABROAD": 15,
+}
+
+# A role that states pay below the candidate's floor cannot rank above "REVIEW".
+PAY_BELOW_FLOOR_SCORE_CAP = 69
 
 RecommendationType = Literal[
     "HIGH_PRIORITY",
@@ -303,6 +319,8 @@ def _score_location_component(eligibility: EligibilityResult) -> int:
         return 50
     if loc_check.status == "FAIL":
         return 0
+    if loc_check.category in LOCATION_CATEGORY_SCORES:
+        return LOCATION_CATEGORY_SCORES[loc_check.category]
     if loc_check.status == "PASS":
         return 100
     if loc_check.status == "UNCERTAIN":
@@ -336,6 +354,20 @@ def _apply_ineligible_override(
     return raw_score, _recommendation_for_score(raw_score, eligibility_status)
 
 
+def _apply_pay_cap(
+    score: int,
+    recommendation: RecommendationType,
+    eligibility_status: EligibilityStatus,
+    pay_status: str,
+) -> tuple[int, RecommendationType]:
+    """Pay stated below the candidate's floor limits the score and recommendation."""
+    if pay_status == "BELOW_FLOOR" and score > PAY_BELOW_FLOOR_SCORE_CAP:
+        return PAY_BELOW_FLOOR_SCORE_CAP, _recommendation_for_score(
+            PAY_BELOW_FLOOR_SCORE_CAP, eligibility_status
+        )
+    return score, recommendation
+
+
 def evaluate_job(
     *,
     profile: ProfileSnapshot,
@@ -363,8 +395,24 @@ def evaluate_job(
     raw_score = compute_weighted_score(components)
     final_score, recommendation = _apply_ineligible_override(raw_score, eligibility.status)
 
+    pay = assess_pay(
+        title=job.title,
+        employment_type=job.employment_type,
+        salary_text=job.salary_text,
+        currency=job.salary_currency,
+        description=job.description,
+        floor_lpa=profile.min_salary_lpa,
+    )
+    final_score, recommendation = _apply_pay_cap(
+        final_score, recommendation, eligibility.status, pay.status
+    )
+
     strengths: list[str] = []
     concerns: list[str] = []
+    if pay.status == "BELOW_FLOOR":
+        concerns.append(pay.detail)
+    elif pay.status == "MEETS_FLOOR":
+        strengths.append(pay.detail)
 
     if eligibility.status == "ELIGIBLE":
         strengths.append("Satisfies all stated mandatory eligibility conditions.")
@@ -413,6 +461,13 @@ def evaluate_job(
             "weights": SCORE_WEIGHTS,
             "resume_overlap_scores": resume_scores,
             "missing_requirements": eligibility.missing_requirements,
+            "pay": {
+                "status": pay.status,
+                "floor_lpa": pay.floor_lpa,
+                "low_lpa": pay.low_lpa,
+                "high_lpa": pay.high_lpa,
+                "raw": pay.raw,
+            },
         },
         model_name=model_name,
         evaluation_version=EVALUATION_VERSION,
@@ -496,6 +551,11 @@ async def aevaluate_job(
         raw_score,
         baseline.eligibility_status,
     )
+    pay_status = str(baseline.evidence.get("pay", {}).get("status", "UNKNOWN"))
+    final_score, recommendation = _apply_pay_cap(
+        final_score, recommendation, baseline.eligibility_status, pay_status
+    )
+    pay_concerns = [c for c in baseline.concerns if "LPA floor" in c]
 
     return JobEvaluationResult(
         job_id=baseline.job_id,
@@ -506,7 +566,7 @@ async def aevaluate_job(
         matched_skills=llm_resp.data.matched_skills or baseline.matched_skills,
         missing_skills=llm_resp.data.missing_skills or baseline.missing_skills,
         strengths=llm_resp.data.strengths or baseline.strengths,
-        concerns=llm_resp.data.concerns or baseline.concerns,
+        concerns=[*(llm_resp.data.concerns or baseline.concerns), *pay_concerns],
         recommendation=recommendation,
         recommended_resume_id=baseline.recommended_resume_id,
         recommended_resume_name=baseline.recommended_resume_name,

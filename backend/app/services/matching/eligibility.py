@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.services.matching.locations import classify_location
+
 EligibilityStatus = Literal["ELIGIBLE", "UNCERTAIN", "INELIGIBLE", "NOT_EVALUATED"]
 ConditionStatus = Literal["PASS", "FAIL", "UNCERTAIN", "NOT_SPECIFIED"]
 
@@ -59,6 +61,8 @@ class ProfileSnapshot(BaseModel):
     excluded_locations: list[str] = Field(default_factory=list)
     work_authorizations: list[str] = Field(default_factory=list)
     requires_sponsorship: bool | None = None
+    min_salary_lpa: float | None = None
+    remote_in_india_ok: bool = True
 
 
 class ResumeSnapshot(BaseModel):
@@ -92,6 +96,8 @@ class JobRequirementsSnapshot(BaseModel):
     min_cgpa_scale: float = 10.0
     work_authorization_requirement: str | None = None
     sponsorship_available: bool | None = None
+    salary_text: str | None = None
+    salary_currency: str | None = None
     required_skills: list[str] = Field(default_factory=list)
     preferred_skills: list[str] = Field(default_factory=list)
     responsibilities: list[str] = Field(default_factory=list)
@@ -106,6 +112,7 @@ class ConditionCheckResult(BaseModel):
     required_value: str | None = None
     candidate_value: str | None = None
     reason: str
+    category: str | None = None  # finer label for the check, e.g. a LocationCategory
 
 
 class EligibilityResult(BaseModel):
@@ -570,6 +577,7 @@ def _check_location(
     norm_job_loc = _normalize_loc_token(loc_text)
     is_remote = workplace == "REMOTE" or "remote" in norm_job_loc
     req_display = loc_text or workplace
+    preferred_display = ", ".join(profile.preferred_locations) or None
 
     for excluded in profile.excluded_locations:
         norm_ex = _normalize_loc_token(excluded)
@@ -580,7 +588,7 @@ def _check_location(
                 condition="location",
                 status="FAIL",
                 required_value=req_display,
-                candidate_value=", ".join(profile.preferred_locations) or None,
+                candidate_value=preferred_display,
                 reason="Remote work is in candidate excluded locations.",
             )
         if not is_remote and norm_ex in norm_job_loc:
@@ -588,45 +596,66 @@ def _check_location(
                 condition="location",
                 status="FAIL",
                 required_value=req_display,
-                candidate_value=", ".join(profile.preferred_locations) or None,
+                candidate_value=preferred_display,
                 reason=f"Job location {req_display!r} matches excluded location {excluded!r}.",
             )
 
-    if is_remote:
-        return ConditionCheckResult(
-            condition="location",
-            status="PASS",
-            required_value=req_display,
-            candidate_value=", ".join(profile.preferred_locations) or "Any",
-            reason="Remote role satisfies location compatibility.",
-        )
+    match = classify_location(
+        loc_text,
+        workplace_type=workplace,
+        preferred_locations=profile.preferred_locations,
+    )
+    common = {
+        "condition": "location",
+        "required_value": req_display,
+        "candidate_value": preferred_display or "No restriction",
+        "category": match.category,
+    }
 
-    if not profile.preferred_locations:
+    if match.category == "PREFERRED_CITY":
         return ConditionCheckResult(
-            condition="location",
             status="PASS",
-            required_value=req_display,
-            candidate_value="No restriction",
-            reason="Location is not excluded and candidate has no location restriction.",
+            reason=f"Job is in a preferred city ({match.matched_city.title()}).",
+            **common,
         )
-
-    for pref in profile.preferred_locations:
-        norm_pref = _normalize_loc_token(pref)
-        if norm_pref and (norm_pref in norm_job_loc or norm_job_loc in norm_pref):
+    if match.category in {"INDIA_REMOTE", "REMOTE_UNSPECIFIED"}:
+        if not profile.remote_in_india_ok:
             return ConditionCheckResult(
-                condition="location",
-                status="PASS",
-                required_value=req_display,
-                candidate_value=", ".join(profile.preferred_locations),
-                reason=f"Job location {req_display!r} matches preferred location {pref!r}.",
+                status="UNCERTAIN",
+                reason="Remote role, but remote work is not enabled in the profile.",
+                **common,
             )
-
+        scope = "within India" if match.category == "INDIA_REMOTE" else "(country not stated)"
+        return ConditionCheckResult(
+            status="PASS",
+            reason=f"Remote role {scope} is acceptable.",
+            **common,
+        )
+    if match.category == "INDIA_OTHER":
+        return ConditionCheckResult(
+            status="PASS",
+            reason=(
+                f"Job location {req_display!r} is in India"
+                + (", outside the preferred cities." if profile.preferred_locations else ".")
+            ),
+            **common,
+        )
+    if match.category == "ABROAD_REMOTE":
+        return ConditionCheckResult(
+            status="UNCERTAIN",
+            reason=f"Remote role {req_display!r} appears limited to another country.",
+            **common,
+        )
+    if match.category == "ABROAD":
+        return ConditionCheckResult(
+            status="UNCERTAIN",
+            reason=f"Job location {req_display!r} is outside India and would need relocation.",
+            **common,
+        )
     return ConditionCheckResult(
-        condition="location",
         status="UNCERTAIN",
-        required_value=req_display,
-        candidate_value=", ".join(profile.preferred_locations),
-        reason=f"Job location {req_display!r} is outside preferred locations.",
+        reason=f"Job location {req_display!r} could not be placed in or outside India.",
+        **common,
     )
 
 
