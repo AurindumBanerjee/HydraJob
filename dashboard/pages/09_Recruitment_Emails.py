@@ -56,6 +56,14 @@ def main() -> None:
             "and test synthetic inbox messages without exposing raw email bodies."
         ),
     )
+    render_callout(
+        title="Preview: live Gmail sync is planned for v2",
+        body=(
+            "v1 runs locally with synthetic test emails only. The read-only Gmail adapter "
+            "exists in the backend but is not connected yet."
+        ),
+        tone="info",
+    )
 
     c1, c2 = st.columns(2)
     review_filter = c1.selectbox(
