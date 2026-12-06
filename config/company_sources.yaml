@@ -114,22 +114,24 @@ sources:
   - name: "OpenAI"
     industry: "AI"
     website: "https://openai.com/"
-    career_url: "https://openai.com/careers/"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Inspect live page to verify current ATS adapter (e.g. Ashby/HTML)."
+    career_url: "https://jobs.ashbyhq.com/openai"
+    adapter: "ashby"
+    board_token: "openai"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Ashby board API returns jobs (884 at check time, 13 in India). Locations include secondaryLocations."
 
   - name: "Anthropic"
     industry: "AI"
     website: "https://www.anthropic.com/"
-    career_url: "https://www.anthropic.com/careers"
-    adapter: "browser_rendered"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Inspect live page to verify current ATS feed before activating."
+    career_url: "https://job-boards.greenhouse.io/anthropic"
+    adapter: "greenhouse"
+    board_token: "anthropic"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (667 at check time, 7 in India)."
 
   - name: "Meta"
     industry: "AI"
@@ -149,7 +151,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Verify ATS/portal structure before enabling automated scans."
+    notes: "Checked 2026-12-06: Greenhouse tokens deepmind and googledeepmind return 404; careers page is JavaScript-rendered with no ATS link in static HTML. Stays inactive until a verified source is found."
 
   # --- Quantitative Finance (6) -----------------------------------------------
   - name: "Jane Street"
