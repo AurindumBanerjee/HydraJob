@@ -118,40 +118,63 @@ async def test_source(
     errors: list[str] = []
 
     content = payload.sample_content if payload else None
-    if content is None:
-        try:
-            adapter_candidate = get_adapter(source.adapter_name)
-            fetch_target = adapter_candidate.build_listing_url(source.career_url)
-            fetch_res = await polite_fetch(
-                fetch_target,
-                timeout=adapter_candidate.listing_timeout,
-                max_bytes=adapter_candidate.listing_max_bytes,
-            )
-            if fetch_res.status_code >= 400:
-                errors.append(f"Target returned HTTP {fetch_res.status_code}")
-            else:
-                content = fetch_res.text
-        except Exception as exc:  # noqa: BLE001
-            errors.append(str(exc))
-
-    inspection = inspect_and_recommend_adapter(
-        source.career_url,
-        sample_content=content,
-        resolve_dns=False,
-    )
-    adapter = get_adapter(inspection.recommended_adapter)
-
+    try:
+        stored_adapter = get_adapter(source.adapter_name)
+    except KeyError:
+        stored_adapter = get_adapter("generic_html")
     sample_jobs: list[dict] = []
-    if content is not None and not errors:
+
+    if content is None and stored_adapter.pinned:
+        # Paged/POST APIs: fetch only the first page as a trial and keep the adapter.
         try:
-            listings = adapter.parse_listings(
-                content,
+            listings = await stored_adapter.fetch_listings(
                 source.career_url,
+                polite_fetch,
                 company_name=company.name,
+                config=source.config_json,
+                max_pages=1,
             )
             sample_jobs = [item.model_dump() for item in listings[:10]]
+            if not listings:
+                errors.append("The API returned no job listings.")
         except Exception as exc:  # noqa: BLE001
             errors.append(str(exc))
+        inspection = inspect_and_recommend_adapter(
+            source.career_url, sample_content=None, resolve_dns=False
+        )
+        inspection = inspection.model_copy(update={"recommended_adapter": stored_adapter.name})
+    else:
+        if content is None:
+            try:
+                fetch_res = await polite_fetch(
+                    stored_adapter.build_listing_url(source.career_url),
+                    timeout=stored_adapter.listing_timeout,
+                    max_bytes=stored_adapter.listing_max_bytes,
+                )
+                if fetch_res.status_code >= 400:
+                    errors.append(f"Target returned HTTP {fetch_res.status_code}")
+                else:
+                    content = fetch_res.text
+            except Exception as exc:  # noqa: BLE001
+                errors.append(str(exc))
+
+        inspection = inspect_and_recommend_adapter(
+            source.career_url,
+            sample_content=content,
+            resolve_dns=False,
+        )
+        adapter = get_adapter(inspection.recommended_adapter)
+
+        if content is not None and not errors:
+            try:
+                listings = adapter.parse_listings(
+                    content,
+                    source.career_url,
+                    company_name=company.name,
+                )
+                sample_jobs = [item.model_dump() for item in listings[:10]]
+            except Exception as exc:  # noqa: BLE001
+                errors.append(str(exc))
 
     source.last_checked_at = now
     source.adapter_name = inspection.recommended_adapter

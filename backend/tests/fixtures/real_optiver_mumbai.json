@@ -1,0 +1,62 @@
+{
+ "items": [
+  {
+   "reactComponentName": "Components.JobsListItem",
+   "serverOnlyRender": false,
+   "clientOnlyRender": false,
+   "title": "Operational Risk Manager",
+   "location": "Mumbai",
+   "experience": "Experienced",
+   "domain": "Risk, Finance & Legal",
+   "href": "/join-us/jobs/risk-finance-and-legal/mumbai/operational-risk-manager/",
+   "jobClickTracking": {
+    "vacancyName": "Operational Risk Manager",
+    "vacancyOffice": "mumbai",
+    "vacancyDomain": "risk-finance-and-legal",
+    "vacancyLevel": "experienced"
+   },
+   "componentID": 17646,
+   "culture": "en",
+   "anchorId": null
+  },
+  {
+   "reactComponentName": "Components.JobsListItem",
+   "serverOnlyRender": false,
+   "clientOnlyRender": false,
+   "title": "Tax Analyst",
+   "location": "Mumbai",
+   "experience": "Experienced",
+   "domain": "Risk, Finance & Legal",
+   "href": "/join-us/jobs/risk-finance-and-legal/mumbai/tax-analyst/",
+   "jobClickTracking": {
+    "vacancyName": "Tax Analyst",
+    "vacancyOffice": "mumbai",
+    "vacancyDomain": "risk-finance-and-legal",
+    "vacancyLevel": "experienced"
+   },
+   "componentID": 16887,
+   "culture": "en",
+   "anchorId": null
+  },
+  {
+   "reactComponentName": "Components.JobsListItem",
+   "serverOnlyRender": false,
+   "clientOnlyRender": false,
+   "title": "Lead Quantitative Engineer",
+   "location": "Mumbai",
+   "experience": "Experienced",
+   "domain": "Technology",
+   "href": "/join-us/jobs/technology/mumbai/lead-quantitative-engineer/",
+   "jobClickTracking": {
+    "vacancyName": "Lead Quantitative Engineer",
+    "vacancyOffice": "mumbai",
+    "vacancyDomain": "technology",
+    "vacancyLevel": "experienced"
+   },
+   "componentID": 16687,
+   "culture": "en",
+   "anchorId": null
+  }
+ ],
+ "totalCount": 4
+}

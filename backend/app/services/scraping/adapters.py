@@ -3,6 +3,7 @@
 import json
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any, Literal
@@ -17,7 +18,7 @@ from app.services.scraping.extractors import (
     extract_skills_from_text,
     html_to_plain_text,
 )
-from app.services.scraping.ssrf import validate_safe_url
+from app.services.scraping.ssrf import SafeFetchResult, validate_safe_url
 from app.services.scraping.url_utils import canonicalize_job_url, extract_domain
 
 _JOB_LINK_HINT_RE = re.compile(
@@ -43,6 +44,11 @@ _SPA_MARKER_RE = re.compile(
     r'(?:<div\s+id=["\'](?:root|app|__next)["\']\s*>\s*</div>|enable\s+javascript)',
     re.IGNORECASE,
 )
+
+
+# An async fetch function with polite_fetch's signature (url, timeout=, max_bytes=, method=,
+# json_body=); adapters call it so every request goes through robots/cooldown handling.
+FetchFn = Callable[..., Awaitable[SafeFetchResult]]
 
 
 class DiscoveredJobSummary(BaseModel):
@@ -153,6 +159,9 @@ class JobSourceAdapter(ABC):
 
     name: str
     requires_browser: bool = False
+    # True for adapters that run their own multi-request fetch (paging, POST). Their
+    # source keeps the adapter it was registered with instead of being re-detected.
+    pinned: bool = False
     # Limits used when fetching this adapter's listing page/feed. ATS JSON APIs that
     # embed full job descriptions are far larger than a typical HTML career page.
     listing_timeout: float = 15.0
@@ -192,6 +201,29 @@ class JobSourceAdapter(ABC):
         """Return the listing/API URL for the given page number."""
         param_name = str((config or {}).get("page_param", "page"))
         return _append_page_query(source_url, page=page, param_name=param_name)
+
+    async def fetch_listings(
+        self,
+        source_url: str,
+        fetch: FetchFn,
+        *,
+        company_name: str | None = None,
+        config: dict[str, Any] | None = None,
+        max_pages: int | None = None,
+    ) -> list[DiscoveredJobSummary]:
+        """Fetch and parse every listing of a source.
+
+        The default is one GET of ``build_listing_url``. Adapters for paged or POST-based
+        APIs override this and call ``fetch`` once per page. ``max_pages`` caps a trial run.
+        """
+        response = await fetch(
+            self.build_listing_url(source_url, config=config),
+            timeout=self.listing_timeout,
+            max_bytes=self.listing_max_bytes,
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Source returned HTTP {response.status_code}")
+        return self.parse_listings(response.text, source_url, company_name=company_name)
 
 
 class GreenhouseAdapter(JobSourceAdapter):
@@ -882,7 +914,7 @@ def inspect_and_recommend_adapter(
     safe_url = validate_safe_url(url, resolve_dns=resolve_dns)
     canon_url = canonicalize_job_url(safe_url)
 
-    ats_order = ("greenhouse", "lever", "ashby")
+    ats_order = ("greenhouse", "lever", "ashby", "workday", "json_api")
     for ats_name in ats_order:
         adapter = ADAPTER_REGISTRY[ats_name]
         if adapter.can_handle(safe_url, sample_content):

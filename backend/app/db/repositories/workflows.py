@@ -612,23 +612,19 @@ async def scan_single_source(
 
     try:
         adapter = get_adapter(source.adapter_name)
-        content = sample_content
-        if content is None:
-            listing_url = adapter.build_listing_url(source.career_url)
-            fetch_res = await polite_fetch(
-                listing_url,
-                timeout=adapter.listing_timeout,
-                max_bytes=adapter.listing_max_bytes,
+        if sample_content is not None:
+            summaries = adapter.parse_listings(
+                sample_content,
+                source.career_url,
+                company_name=company.name,
             )
-            if fetch_res.status_code >= 400:
-                raise RuntimeError(f"Source returned HTTP {fetch_res.status_code}")
-            content = fetch_res.text
-
-        summaries = adapter.parse_listings(
-            content,
-            source.career_url,
-            company_name=company.name,
-        )
+        else:
+            summaries = await adapter.fetch_listings(
+                source.career_url,
+                polite_fetch,
+                company_name=company.name,
+                config=source.config_json,
+            )
 
         seen_job_ids: set[UUID] = set()
         jobs_new = 0
