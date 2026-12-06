@@ -1,10 +1,10 @@
 # HydraJob Database Schema (Phase 1–8)
 
-PostgreSQL (`postgres:16-alpine`) is the single source of truth for HydraJob. Three databases are initialized in the PostgreSQL cluster (via `supporting_codes/postgres-init/01-init-databases.sh`):
+PostgreSQL (`postgres:16-alpine`) is the single source of truth for HydraJob. Three databases are initialized in the PostgreSQL cluster (via `infra/postgres-init/01-init-databases.sh`):
 
 - `hydrajob`: primary application database
 - `hydrajob_test`: isolated test database
-- `n8n`: dedicated n8n orchestration persistence database
+- `n8n`: (v2 only) n8n orchestration database; not created in the local v1 setup
 
 All schema changes are managed exclusively through Alembic (`backend/alembic/versions/`). All timestamps use timezone-aware `DateTime(timezone=True)` stored in **UTC** (`TimestampMixin`: `created_at`, `updated_at`), while user-facing interfaces convert to `Asia/Kolkata`.
 

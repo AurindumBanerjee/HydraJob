@@ -1,136 +1,95 @@
 # HydraJob
 
-Self-hosted, personal AI-powered job discovery and application management platform built with FastAPI, PostgreSQL, SQLAlchemy 2.x / Alembic, Ollama, n8n, Streamlit, Docker Compose, and Caddy.
+A personal, self-hosted job discovery and application tracker that runs **locally**. It scans company career pages, pulls in job URLs you paste, checks your eligibility, ranks each job against your profile, and tracks your applications. Run `refresh` whenever you want an update.
+
+Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compose and (optionally) Ollama.
+
+> **v1 (current): local-first.** AWS hosting, live Gmail sync and scheduled orchestration are planned for v2. See [Roadmap](#roadmap).
+
+---
+
+## Quick Start
+
+1. **Configure secrets**
+   ```bash
+   cp .env.example .env
+   python supporting_codes/generate_secrets.py   # paste output into .env
+   ```
+   Make sure `DATABASE_URL` uses the same password as `POSTGRES_PASSWORD`.
+
+2. **Start the stack** (Postgres, backend, dashboard)
+   ```bash
+   docker compose up --build -d
+   docker compose exec backend alembic upgrade head
+   ```
+   Optional local LLM:
+   ```bash
+   docker compose --profile llm up -d
+   docker compose exec ollama ollama pull qwen2.5:7b-instruct
+   ```
+
+3. **Seed companies and searches**
+   ```bash
+   python supporting_codes/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
+   ```
+
+4. **Activate sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources**, test each company, and activate those that pass. All 19 seeds start inactive.
+
+5. **Refresh for new jobs** (run as often as you like)
+   ```bash
+   docker compose exec backend python -m app.cli refresh
+   docker compose exec backend python -m app.cli refresh --use-ollama --top 25
+   ```
+   It scans active sources, runs saved searches, scores new jobs and prints a ranked digest. To automate it, schedule that command with Windows Task Scheduler while Docker is running.
+
+Local endpoints (bound to `127.0.0.1`): dashboard `:8501`, API `:8000` (Swagger at `/docs`).
+
+---
+
+## What It Does
+
+- **Job URL intake:** extraction cascade JSON-LD → OpenGraph → HTML → optional Playwright → optional Ollama. Unknown fields stay empty.
+- **Career-page registry:** `config/company_sources.yaml`; sources are tested before activation.
+- **Discovery:** scans active sources; jobs close only after 3 consecutive successful scans that miss them.
+- **Deduplication:** canonical URL → source ID → company/title/location match.
+- **Eligibility & scoring:** hard criteria first, then `0.30E + 0.30T + 0.20P + 0.10R + 0.10L`; `INELIGIBLE` overrides score.
+- **Application tracking:** 16 statuses with an immutable event log.
+- **Dashboard:** 10 Streamlit pages, talking only to the API.
+
+HydraJob never submits applications and never bypasses logins or CAPTCHAs.
 
 ---
 
 ## Repository Structure
 
 ```text
-HydraJob/
-├── backend/                     # FastAPI REST API, SQLAlchemy 2.x, Alembic, domain engines, pytest
-│   ├── app/
-│   │   ├── api/routes/          # REST endpoints (/health, /system, /profile, /companies, /jobs, /applications, /tasks, /searches)
-│   │   ├── core/                # Settings, JSON logging with secret masking, X-API-Key security, exceptions
-│   │   ├── db/models/           # 13 SQLAlchemy 2.x ORM models
-│   │   ├── db/repositories/     # Transactional repository layer
-│   │   ├── schemas/             # Pydantic v2 request/response contracts
-│   │   └── services/            # Domain engines (llm, scraping, matching, email, system_status)
-│   ├── alembic/                 # Database migrations (baseline + Phase 1-8 schema)
-│   ├── tests/                   # Unit & integration tests + offline HTML/JSON fixtures
-│   ├── alembic.ini
-│   ├── Dockerfile
-│   └── pyproject.toml
-├── dashboard/                   # Streamlit multipage UI (calls FastAPI only, warm-paper theme)
-│   ├── components/              # Theme CSS, status badges, modular views
-│   ├── pages/                   # 01_Jobs .. 10_System_Health
-│   ├── services/                # HydraJobApiClient (HTTPX) & Asia/Kolkata time helpers
-│   ├── tests/                   # Mocked HTTPX client & Streamlit AppTest suite
-│   ├── app.py
-│   ├── Dockerfile
-│   ├── pyproject.toml
-│   └── requirements.txt
-├── config/
-│   ├── company_sources.yaml     # 19 seed company career-page entries (Technology, AI, Quant)
-│   └── job_searches.yaml        # 4 initial search configurations (ML/AI, Data Science, SWE, Internships)
-├── data/
-│   └── samples/                 # Non-sensitive sample payloads
-├── docs/
-│   ├── architecture.md          # Service topology, pipeline, and engineering rules
-│   ├── database_schema.md       # All 13 tables, 16 application statuses, 18 email classes, dedup rules
-│   ├── deployment_aws.md        # EC2, EBS, Caddy HTTPS, n8n hardening, log rotation, backups, AWS Budgets
-│   ├── setup.md                 # Local development setup & verification
-│   └── ui_style_guide.md        # Warm-paper editorial UI & SVG diagram conventions
-├── figures/
-│   ├── system_topology.svg              # Browser -> Caddy -> Streamlit/n8n -> FastAPI -> Postgres/Ollama
-│   ├── data_model_er.svg                # 13-table ER diagram
-│   └── ingestion_evaluation_pipeline.svg# SSRF -> Extraction -> Dedup -> Eligibility/Scoring -> Tasks
-├── n8n/
-│   ├── workflows/               # 4 credential-free n8n workflow JSON templates
-│   └── README.md                # n8n import & credential configuration guide
-├── supporting_codes/
-│   ├── postgres-init/
-│   │   └── 01-init-databases.sh # Creates hydrajob_test & n8n DBs on first boot
-│   ├── generate_secrets.py      # Generates strong secrets for .env
-│   ├── seed_initial_data.py     # Validates & seeds config/*.yaml into FastAPI
-│   ├── verify_compose.py        # Validates dev & prod Docker Compose configs
-│   └── verify_n8n_workflows.py  # Validates n8n JSON structure & secret hygiene
-├── to_delete/                   # Staging folder for deprecated/superseded files
-├── Caddyfile                    # Production HTTPS reverse proxy & Basic Auth config
-├── docker-compose.yml           # Base stack (postgres, ollama, backend, dashboard, n8n, caddy)
-├── docker-compose.dev.yml       # Local hot-reload override
-├── docker-compose.prod.yml      # Production override (removes internal host ports)
-├── .env.example                 # Environment variable template & secret instructions
-└── .gitignore
+backend/        FastAPI app, models, migrations, domain engines, refresh CLI (app/cli.py), tests
+dashboard/      Streamlit UI and tests
+config/         company_sources.yaml, job_searches.yaml
+infra/          postgres-init scripts
+docs/           architecture, schema, setup, UI style guide
+figures/        architecture diagrams (topology SVG shows the v2 design)
+deploy/aws/     v2: production compose override, Caddyfile, AWS deployment guide
+supporting_codes/  local helper scripts (gitignored)
+to_delete/      archived/superseded files (gitignored), incl. n8n workflows
 ```
 
 ---
 
-## Architecture Diagrams
+## Roadmap
 
-- **System Topology:** [figures/system_topology.svg](figures/system_topology.svg)
-- **Data Model (13 Tables):** [figures/data_model_er.svg](figures/data_model_er.svg)
-- **Ingestion & Evaluation Pipeline:** [figures/ingestion_evaluation_pipeline.svg](figures/ingestion_evaluation_pipeline.svg)
+**v1 (local, in progress)**
+- [x] Backend, scoring, dedup, dashboard, tests
+- [x] Local-first stack with optional Ollama and a `refresh` CLI
+- [ ] Verify and activate real company sources (Greenhouse / Lever / Ashby first)
+- [ ] Playwright in the backend image for JavaScript-heavy career pages
+- [ ] Load real profile and resume
+- [ ] End-to-end run against live sites
 
----
-
-## Quick Start (Local Development)
-
-1. **Create `.env` from template and generate secrets:**
-   ```bash
-   cp .env.example .env
-   python supporting_codes/generate_secrets.py
-   ```
-   Update `APP_SECRET_KEY`, `APP_API_KEY`, `POSTGRES_PASSWORD`, `N8N_ENCRYPTION_KEY`, and `DATABASE_URL` in `.env`. Never commit `.env`.
-
-2. **Validate Docker Compose & n8n templates:**
-   ```bash
-   python supporting_codes/verify_compose.py
-   python supporting_codes/verify_n8n_workflows.py
-   python supporting_codes/seed_initial_data.py
-   ```
-
-3. **Start the stack:**
-   ```bash
-   docker compose up --build -d
-   ```
-   Or with hot reload for backend/dashboard development:
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
-   ```
-
-4. **Pull an Ollama model explicitly** (models are never auto-pulled on container startup):
-   ```bash
-   docker compose exec ollama ollama pull qwen2.5:7b-instruct
-   docker compose exec ollama ollama list
-   ```
-
-5. **Run Alembic migrations and seed initial registry/searches:**
-   ```bash
-   docker compose exec backend alembic upgrade head
-   python supporting_codes/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
-   ```
-
-6. **Local service endpoints** (all bound strictly to `127.0.0.1` in dev):
-   - FastAPI Health: `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/health/ready`
-   - FastAPI Docs (Swagger): `http://127.0.0.1:8000/docs`
-   - Streamlit Dashboard: `http://127.0.0.1:8501`
-   - n8n UI: `http://127.0.0.1:5678`
-   - Ollama: private Docker network only (`http://ollama:11434`, port `11434` is never published to host)
-
----
-
-## Phase 0–8 Usage Guide
-
-- **Phase 0 (Foundation & Health):** Verify PostgreSQL and Ollama reachability on Dashboard **System Health** or `GET /api/v1/system/status`.
-- **Phase 1 (Manual CRUD & Profile):** Edit candidate profile (`GET/PUT /api/v1/profile`), manage multiple resume versions (`/api/v1/resumes`), track companies (`/api/v1/companies`), jobs (`/api/v1/jobs`), applications (`/api/v1/applications`), and tasks (`/api/v1/tasks`).
-- **Phase 2 (Job URL Intake):** Submit job URLs for SSRF-checked retrieval, JSON-LD/OpenGraph/HTML/Playwright/Ollama structured extraction, manual field correction, and deduplication.
-- **Phase 3 (Eligibility & Scoring):** Evaluate mandatory eligibility (`ELIGIBLE | UNCERTAIN | INELIGIBLE | NOT_EVALUATED`), weighted score `0.30E + 0.30T + 0.20P + 0.10R + 0.10L`, recommended resume, and policy-gated internal tasks.
-- **Phase 4 (Career-Page Registry):** Inspect, test, and selectively activate the 19 seeded company sources in `config/company_sources.yaml` (unverified/JS portals default to `active: false` / `NEEDS_CONFIGURATION`).
-- **Phase 5 (Discovery & Searches):** Run saved search configurations (`config/job_searches.yaml`) and incremental scans across active sources.
-- **Phase 6 (Streamlit Dashboard):** Operate all workflows across the multipage Streamlit UI (strictly via FastAPI, `Asia/Kolkata` display timezone).
-- **Phase 7 (n8n & AWS Production):** Import workflows from `n8n/workflows/` per [n8n/README.md](n8n/README.md), and deploy on AWS EC2 with `docker-compose.prod.yml` + `Caddyfile` per [docs/deployment_aws.md](docs/deployment_aws.md).
-- **Phase 8 (Recruitment Email Intelligence):** Read-only Gmail / synthetic email classification across 18 categories, confidence-gated status transitions (`>= 0.90` auto, `0.70–0.89` review queue, `< 0.70` no auto-update), and immutable `ApplicationEvent` logging.
+**v2 (later)**
+- AWS EC2 deployment: `deploy/aws/` (compose override, Caddy HTTPS + Basic Auth, guide)
+- Live Gmail sync: `ReadOnlyGmailApiAdapter` in `backend/app/services/email/` (synthetic emails work today)
+- Scheduled orchestration: n8n workflows archived in `to_delete/n8n/`
 
 ---
 
@@ -138,7 +97,7 @@ HydraJob/
 
 All `/api/v1/*` routes expect header `X-API-Key: <APP_API_KEY>` when `APP_API_KEY` is configured (`/health` and `/health/ready` remain open). Paginated list endpoints return `{"items": [...], "total": int, "limit": int, "offset": int}`.
 
-### Implemented Endpoints (Phase 0–8)
+### Implemented Endpoints
 
 | Area | Endpoints |
 | :--- | :--- |
@@ -186,30 +145,19 @@ curl -fsS -X PATCH "$API/api/v1/applications/<APP_UUID>/status" \
 
 ---
 
+---
+
 ## Backup & Restore
 
 ```bash
-# Backup application and n8n PostgreSQL databases
+# Back up the application database
 mkdir -p backups
 docker compose exec -T postgres pg_dump -U hydrajob -Fc hydrajob > backups/hydrajob.dump
-docker compose exec -T postgres pg_dump -U hydrajob -Fc n8n > backups/n8n.dump
 
 # Restore
 docker compose exec -T postgres pg_restore -U hydrajob --clean --if-exists -d hydrajob < backups/hydrajob.dump
-docker compose exec -T postgres pg_restore -U hydrajob --clean --if-exists -d n8n < backups/n8n.dump
 ```
-
-See [docs/deployment_aws.md](docs/deployment_aws.md) for automated AWS EBS snapshots and secret backup guidance.
 
 ---
 
-## AWS EC2 & EBS Sizing Summary
-
-| Component | Recommendation | Notes |
-| :--- | :--- | :--- |
-| **EC2 Instance** | `t3a.xlarge` or `m6i.xlarge` (4 vCPU, 16 GB RAM) | Minimum realistic baseline for a quantized 7B–8B Ollama model + full stack; use `m6i.2xlarge` (32 GB) or `g5.xlarge` GPU for larger models or faster inference |
-| **EBS Volume** | 60–100 GB `gp3` (encrypted) | Covers OS, Docker images, PostgreSQL + WAL, n8n state, rotated logs, backups, and Ollama model weights |
-| **Ingress** | Caddy on ports `80` / `443` only | `docker-compose.prod.yml` removes all internal host ports; use AWS SSM Session Manager instead of open SSH |
-| **Cost Control** | AWS Budgets alerts at 50% / 80% / 100% | Monitor EC2, EBS, and data transfer independently of promotional credits |
-
-Full documentation: [docs/setup.md](docs/setup.md) | [docs/architecture.md](docs/architecture.md) | [docs/database_schema.md](docs/database_schema.md) | [docs/deployment_aws.md](docs/deployment_aws.md) | [docs/ui_style_guide.md](docs/ui_style_guide.md) | [n8n/README.md](n8n/README.md).
+Docs: [setup](docs/setup.md) · [architecture](docs/architecture.md) · [database schema](docs/database_schema.md) · [UI style guide](docs/ui_style_guide.md) · [AWS (v2)](deploy/aws/deployment_aws.md)

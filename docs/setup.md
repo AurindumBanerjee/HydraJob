@@ -24,7 +24,6 @@ Copy the generated values into `.env` for:
 - `APP_SECRET_KEY`
 - `APP_API_KEY`
 - `POSTGRES_PASSWORD`
-- `N8N_ENCRYPTION_KEY`
 
 Also update `DATABASE_URL` in `.env` so its password matches `POSTGRES_PASSWORD`:
 
@@ -43,7 +42,7 @@ python supporting_codes/verify_compose.py
 
 ## 3. Start Services Locally
 
-Standard local startup (binds `postgres`, `backend`, `dashboard`, and `n8n` strictly to `127.0.0.1`):
+Standard local startup (binds `postgres`, `backend`, and `dashboard` strictly to `127.0.0.1`):
 
 ```bash
 docker compose up --build -d
@@ -61,7 +60,13 @@ Check container status and health checks:
 docker compose ps
 ```
 
-## 4. Pull an Ollama Model Explicitly
+## 4. (Optional) Local LLM via Ollama
+
+Ollama is optional. Without it, extraction and scoring use deterministic rules. To enable it:
+
+```bash
+docker compose --profile llm up -d
+```
 
 Ollama does **not** automatically pull large models on startup. Pull your configured model explicitly once the `ollama` container is running:
 
@@ -93,7 +98,14 @@ docker compose exec backend alembic upgrade head
   curl -H "X-API-Key: <your-app-api-key>" http://127.0.0.1:8000/api/v1/system/status
   ```
 - Streamlit Dashboard: `http://127.0.0.1:8501`
-- n8n Orchestrator: `http://127.0.0.1:5678`
+
+## 6b. Refresh for New Jobs
+
+Run this whenever you want an update (or schedule it with Windows Task Scheduler):
+
+```bash
+docker compose exec backend python -m app.cli refresh
+```
 
 ## 7. Running Tests Locally
 
@@ -119,7 +131,7 @@ Stop containers while preserving volumes:
 docker compose down
 ```
 
-Remove containers and persistent volumes (destructive — deletes DBs, n8n workflows, and pulled Ollama models):
+Remove containers and persistent volumes (destructive — deletes DBs and pulled Ollama models):
 
 ```bash
 docker compose down -v
