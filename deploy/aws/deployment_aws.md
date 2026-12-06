@@ -124,13 +124,13 @@ docker compose version
    ```env
    APP_ENV=production
    DOMAIN_NAME=hydrajob.example.com
-   N8N_HOST=hydrajob.example.com
+   N8N_HOST=n8n.hydrajob.example.com
    N8N_PROTOCOL=https
-   N8N_WEBHOOK_URL=https://hydrajob.example.com/n8n/
+   N8N_WEBHOOK_URL=https://n8n.hydrajob.example.com/
    N8N_SECURE_COOKIE=true
    DATABASE_URL=postgresql+psycopg://hydrajob:<POSTGRES_PASSWORD>@postgres:5432/hydrajob
    ```
-   > If using a dedicated subdomain (e.g., `n8n.hydrajob.example.com`) uncomment the subdomain block in `Caddyfile` and set `N8N_HOST=n8n.hydrajob.example.com` and `N8N_WEBHOOK_URL=https://n8n.hydrajob.example.com/`.
+   > `Caddyfile` routes `n8n.<DOMAIN_NAME>` directly to `n8n:5678` behind Basic Auth. Make sure your DNS `A` record for `n8n.hydrajob.example.com` also points to your EC2 Elastic IP.
 5. Validate the merged production configuration:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile production config
@@ -156,7 +156,7 @@ docker compose version
 - **Named Docker Volumes** (`postgres_data`, `ollama_data`, `n8n_data`, `caddy_data`, `caddy_config`) persist on the EBS volume under `/var/lib/docker/volumes/`.
 - **Service Restart Policies:** Every service in `docker-compose.yml` sets `restart: unless-stopped` so containers recover cleanly from crashes or EC2 reboots.
 - **Ollama Private Networking & Model Persistence:** `ollama` attaches only to `hydrajob_internal` (`expose: ["11434"]`, zero `ports:`) and persists downloaded weights in `ollama_data:/root/.ollama` without auto-pulling on container boot.
-- **Caddy HTTPS:** Caddy automatically obtains and renews Let's Encrypt TLS certificates for `DOMAIN_NAME` and protects `/` and `/n8n/*` with Basic Auth, while `/api/*` requires `X-API-Key`.
+- **Caddy HTTPS:** Caddy automatically obtains and renews Let's Encrypt TLS certificates for `DOMAIN_NAME` and `n8n.<DOMAIN_NAME>` and protects the dashboard and n8n with Basic Auth, while `/api/*` requires `X-API-Key`.
 
 ---
 

@@ -1,0 +1,53 @@
+# ==============================================================================
+# HydraJob Production Override (AWS EC2 + Caddy HTTPS)
+# ==============================================================================
+# Removes all direct host port bindings from internal services so ONLY Caddy
+# exposes ports 80 and 443 to the public internet.
+#
+# STATUS: planned for v2. Not used by the local-first v1 setup.
+#
+# Usage (from repo root):
+#   docker compose -f docker-compose.yml -f deploy/aws/docker-compose.prod.yml --profile production up -d --build
+# ==============================================================================
+
+services:
+  postgres:
+    ports: !reset []
+
+  backend:
+    environment:
+      APP_ENV: production
+    ports: !reset []
+
+  dashboard:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    profiles:
+      - production
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
+      CADDY_BASIC_AUTH_USER: ${CADDY_BASIC_AUTH_USER:-admin}
+      CADDY_BASIC_AUTH_HASH: ${CADDY_BASIC_AUTH_HASH:-}
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      dashboard:
+        condition: service_healthy
+    networks:
+      - hydrajob_internal
+
+
+volumes:
+  caddy_data:
+  caddy_config:
