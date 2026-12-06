@@ -17,7 +17,7 @@ from app.services.scraping.rate_limiter import DomainRateLimiter
 from app.services.scraping.ssrf import SafeFetchResult, safe_fetch_url
 
 USER_AGENT_TOKEN = "HydraJob"
-USER_AGENT = "HydraJob-personal-job-tracker/0.1 (+personal, low-volume)"
+USER_AGENT = "HydraJob-personal-job-tracker/0.1"
 ROBOTS_TTL_SECONDS = 3600.0
 ROBOTS_MAX_BYTES = 500_000
 
