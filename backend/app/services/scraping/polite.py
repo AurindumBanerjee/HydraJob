@@ -6,10 +6,10 @@ user-initiated request, so it keeps using ``safe_fetch_url`` directly.
 
 from __future__ import annotations
 
+import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
-from urllib.robotparser import RobotFileParser
 
 from app.core.config import get_settings
 from app.services.scraping.rate_limiter import DomainRateLimiter
@@ -26,10 +26,87 @@ class RobotsDisallowedError(RuntimeError):
 
 
 @dataclass
+class RobotsRules:
+    """Allow/Disallow rules for one user agent, matched the way RFC 9309 describes.
+
+    The longest matching pattern wins, ``*`` matches any run of characters, a trailing
+    ``$`` anchors the end, and Allow beats Disallow on a tie. (``urllib.robotparser``
+    takes the first matching rule instead, which misreads files like
+    ``Disallow: /`` followed by ``Allow: /api/jobs``.)
+    """
+
+    rules: list[tuple[bool, re.Pattern[str], int]] = field(default_factory=list)
+    crawl_delay: float | None = None
+
+    def allows(self, path: str) -> bool:
+        best_len = -1
+        allowed = True
+        for allow, pattern, length in self.rules:
+            if pattern.match(path) and (
+                length > best_len or (length == best_len and allow and not allowed)
+            ):
+                best_len, allowed = length, allow
+        return allowed
+
+
+def _compile_pattern(pattern: str) -> re.Pattern[str]:
+    anchored = pattern.endswith("$")
+    body = pattern[:-1] if anchored else pattern
+    regex = ".*".join(re.escape(part) for part in body.split("*"))
+    return re.compile(regex + ("$" if anchored else ""))
+
+
+def parse_robots(text: str, agent: str = USER_AGENT_TOKEN) -> RobotsRules:
+    """Collect the rules that apply to ``agent``: its own groups, else the ``*`` groups."""
+    token = agent.lower()
+    groups: list[tuple[set[str], list[tuple[bool, str]], float | None]] = []
+    agents: set[str] = set()
+    rules: list[tuple[bool, str]] = []
+    delay: float | None = None
+    in_rules = False
+
+    def close_group() -> None:
+        if agents:
+            groups.append((set(agents), list(rules), delay))
+
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        key, _, value = line.partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if key == "user-agent":
+            if in_rules:
+                close_group()
+                agents, rules, delay, in_rules = set(), [], None, False
+            agents.add(value.lower())
+        elif key in {"allow", "disallow"}:
+            in_rules = True
+            if value:  # an empty Disallow means "allow everything"
+                rules.append((key == "allow", value))
+        elif key == "crawl-delay":
+            in_rules = True
+            try:
+                delay = float(value)
+            except ValueError:
+                pass
+    close_group()
+
+    matching = [g for g in groups if token in g[0]] or [g for g in groups if "*" in g[0]]
+    result = RobotsRules()
+    for _, group_rules, group_delay in matching:
+        for allow, pattern in group_rules:
+            result.rules.append((allow, _compile_pattern(pattern), len(pattern)))
+        if group_delay is not None:
+            result.crawl_delay = group_delay
+    return result
+
+
+@dataclass
 class _RobotsEntry:
-    parser: RobotFileParser | None  # None means "no rules, everything allowed"
+    parser: RobotsRules | None  # None means "no rules, everything allowed"
     fetched_at: float
-    unavailable: bool = False  # 5xx / network failure: treat as fully disallowed
+    unavailable: bool = False  # 5xx / 429 / network failure: treat as fully disallowed
 
 
 _robots_cache: dict[str, _RobotsEntry] = {}
@@ -60,12 +137,6 @@ def _origin(url: str) -> str:
     return f"{parts.scheme.lower()}://{parts.netloc.lower()}"
 
 
-def _parse_robots(text: str) -> RobotFileParser:
-    parser = RobotFileParser()
-    parser.parse(text.splitlines())
-    return parser
-
-
 async def _load_robots(origin: str) -> _RobotsEntry:
     cached = _robots_cache.get(origin)
     if cached is not None and time.monotonic() - cached.fetched_at < ROBOTS_TTL_SECONDS:
@@ -82,14 +153,14 @@ async def _load_robots(origin: str) -> _RobotsEntry:
         entry = _RobotsEntry(parser=None, fetched_at=time.monotonic(), unavailable=True)
     else:
         status = result.status_code
-        if status >= 500:
+        if status >= 500 or status == 429:
             entry = _RobotsEntry(parser=None, fetched_at=time.monotonic(), unavailable=True)
         elif status >= 400:
-            # 404/401/403: no usable robots.txt, crawling is allowed.
+            # 404/401/403 and similar: no usable robots.txt, crawling is allowed.
             entry = _RobotsEntry(parser=None, fetched_at=time.monotonic())
         else:
             entry = _RobotsEntry(
-                parser=_parse_robots(result.text),
+                parser=parse_robots(result.text),
                 fetched_at=time.monotonic(),
             )
     _robots_cache[origin] = entry
@@ -108,10 +179,11 @@ async def check_robots(url: str) -> float | None:
         )
     if entry.parser is None:
         return None
-    if not entry.parser.can_fetch(USER_AGENT_TOKEN, url):
+    parts = urlsplit(url)
+    path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    if not entry.parser.allows(path):
         raise RobotsDisallowedError(f"robots.txt disallows fetching {url}")
-    delay = entry.parser.crawl_delay(USER_AGENT_TOKEN)
-    return float(delay) if delay is not None else None
+    return entry.parser.crawl_delay
 
 
 async def polite_fetch(

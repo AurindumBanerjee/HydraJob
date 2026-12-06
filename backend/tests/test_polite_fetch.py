@@ -116,3 +116,49 @@ def test_default_cooldown_is_ten_seconds(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.delenv("SCRAPE_COOLDOWN_SECONDS")
     get_settings.cache_clear()
     assert polite.get_rate_limiter().get_cooldown("https://anything.example.com") == 10.0
+
+
+MICROSOFT_STYLE = """
+User-agent: *
+Disallow: /
+Allow: /$
+Allow: /careers
+Allow: /api/pcsx
+"""
+
+
+@pytest.mark.parametrize(
+    ("robots", "path", "expected"),
+    [
+        (MICROSOFT_STYLE, "/api/pcsx/search?domain=x", True),  # longer Allow beats Disallow /
+        (MICROSOFT_STYLE, "/careers?location=India", True),
+        (MICROSOFT_STYLE, "/somewhere/else", False),
+        (MICROSOFT_STYLE, "/", True),
+        ("User-agent: *\nDisallow: /jobs/results\n", "/jobs/results?page=2", False),
+        ("User-agent: *\nDisallow: /jobs/results\n", "/jobs", True),
+        ("User-agent: *\nDisallow: /*.php\n", "/a/b/page.php", False),
+        ("User-agent: *\nDisallow: /*.php\n", "/a/b/page.html", True),
+        ("User-agent: *\nDisallow: /fish$\n", "/fish", False),
+        ("User-agent: *\nDisallow: /fish$\n", "/fish/salmon", True),
+        ("User-agent: *\nDisallow: /a\nAllow: /a\n", "/a", True),  # tie: Allow wins
+        ("User-agent: *\nDisallow:\n", "/anything", True),  # empty Disallow
+        ("User-agent: *\nDisallow: /x\n\nUser-agent: hydrajob\nAllow: /\n", "/x", True),
+        ("User-agent: other\nUser-agent: HydraJob\nDisallow: /x\n", "/x", False),
+    ],
+)
+def test_robots_matching_follows_rfc_9309(robots: str, path: str, expected: bool) -> None:
+    assert polite.parse_robots(robots).allows(path) is expected
+
+
+def test_comments_and_crawl_delay_are_parsed() -> None:
+    rules = polite.parse_robots("# hi\nUser-agent: * # everyone\nCrawl-delay: 3\nDisallow: /x # no\n")
+    assert rules.crawl_delay == 3.0
+    assert rules.allows("/x") is False
+
+
+async def test_rate_limited_robots_file_blocks_the_scan() -> None:
+    fetch, calls = _fake_site(429)
+    with patch.object(polite, "safe_fetch_url", new=fetch):
+        with pytest.raises(RobotsDisallowedError, match="could not be read"):
+            await polite_fetch("https://api.example.com/postings/acme")
+    assert calls == ["https://api.example.com/robots.txt"]
