@@ -3,6 +3,7 @@
 import json
 import re
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
@@ -315,6 +316,42 @@ class GreenhouseAdapter(JobSourceAdapter):
         return extracted
 
 
+def _lever_locations(categories: Any) -> str | None:
+    """Join every location Lever lists for a posting (``allLocations``), else the primary one."""
+    if not isinstance(categories, dict):
+        return None
+    names: list[str] = []
+    candidates = [*(categories.get("allLocations") or []), categories.get("location")]
+    for raw in candidates:
+        name = str(raw or "").strip()
+        if name and name not in names:
+            names.append(name)
+    return " | ".join(names) or None
+
+
+def _lever_description(item: dict[str, Any]) -> str | None:
+    """Full posting text: intro, every titled list (duties, requirements), closing note.
+
+    Lever's ``descriptionPlain`` holds only the intro; the requirements live in ``lists``.
+    """
+    intro = str(item.get("descriptionPlain") or "").strip() or html_to_plain_text(
+        str(item.get("description") or "")
+    )
+    parts = [intro]
+    for block in item.get("lists") or []:
+        if not isinstance(block, dict):
+            continue
+        heading = str(block.get("text") or "").strip()
+        body = html_to_plain_text(str(block.get("content") or ""))
+        if heading or body:
+            parts.append("\n".join(part for part in (heading, body) if part))
+    closing = str(item.get("additionalPlain") or "").strip() or html_to_plain_text(
+        str(item.get("additional") or "")
+    )
+    parts.append(closing)
+    return "\n\n".join(part.strip() for part in parts if part and part.strip()) or None
+
+
 class LeverAdapter(JobSourceAdapter):
     """Adapter for Lever public postings JSON API and hosted pages."""
 
@@ -366,11 +403,7 @@ class LeverAdapter(JobSourceAdapter):
                     continue
                 full_url = urljoin(source_url, raw_url)
                 categories = item.get("categories") or {}
-                location = (
-                    str(categories.get("location") or "").strip() or None
-                    if isinstance(categories, dict)
-                    else None
-                )
+                location = _lever_locations(categories)
                 team = (
                     str(categories.get("team") or "").strip() or None
                     if isinstance(categories, dict)
@@ -381,8 +414,11 @@ class LeverAdapter(JobSourceAdapter):
                     if isinstance(categories, dict)
                     else None
                 )
-                desc_plain = item.get("descriptionPlain") or html_to_plain_text(
-                    str(item.get("description") or "")
+                created_ms = item.get("createdAt")
+                posted_at = (
+                    datetime.fromtimestamp(created_ms / 1000, tz=UTC).isoformat()
+                    if isinstance(created_ms, int | float)
+                    else None
                 )
                 results.append(
                     DiscoveredJobSummary(
@@ -395,7 +431,8 @@ class LeverAdapter(JobSourceAdapter):
                         department=team,
                         employment_type=commitment,
                         workplace_type=str(item.get("workplaceType") or "").upper() or None,
-                        description=str(desc_plain).strip() or None,
+                        description=_lever_description(item),
+                        posted_at=posted_at,
                         raw_payload=item,
                     )
                 )
@@ -417,14 +454,11 @@ class LeverAdapter(JobSourceAdapter):
         parsed = _try_parse_json(content)
         if isinstance(parsed, dict) and (parsed.get("text") or parsed.get("title")):
             categories = parsed.get("categories") or {}
-            desc_plain = str(
-                parsed.get("descriptionPlain")
-                or html_to_plain_text(str(parsed.get("description") or ""))
-            ).strip() or None
+            desc_plain = _lever_description(parsed)
             return ExtractedJobData(
                 company=company_name,
                 title=parsed.get("text") or parsed.get("title"),
-                location=categories.get("location") if isinstance(categories, dict) else None,
+                location=_lever_locations(categories),
                 employment_type=(
                     categories.get("commitment") if isinstance(categories, dict) else None
                 ),
