@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Sequential operator guide for deploying HydraJob on AWS EC2, configuring secrets, starting Docker Compose, pulling Ollama models, creating your n8n account, and verifying the system.">
-<title>HydraJob — Sequential Setup &amp; AWS Deployment Journey</title>
+<meta name="description" content="Sequential operator guide for running HydraJob locally with Docker Compose: secrets, startup, health checks, career sources and the refresh command.">
+<title>HydraJob — Local-First Setup Journey</title>
 <style>
   :root{
     --paper:#FBFAF6; --paper-warm:#F3EFE5; --paper-cool:#EEE9DD;
@@ -148,271 +148,208 @@
 <body>
 
 <header class="masthead">
-  <div class="kicker"><span>OPERATOR RUNBOOK · HYDRAJOB</span><span>SEQUENTIAL SETUP GUIDE (AWS + DOCKER + OLLAMA + N8N)</span></div>
-  <h1>Taking <em>HydraJob</em><br>from repo to live AWS</h1>
-  <p class="deck">Every manual step you need to perform in order—from checking AWS credits and provisioning EC2, to generating secrets, pulling Ollama, creating your n8n account, and running your first job scan.</p>
+  <div class="kicker"><span>OPERATOR RUNBOOK · HYDRAJOB</span><span>LOCAL-FIRST SETUP GUIDE (WINDOWS + DOCKER DESKTOP)</span></div>
+  <h1>Taking <em>HydraJob</em><br>from repo to your first digest</h1>
+  <p class="deck">Every step in order: configure secrets, start the stack, check it is healthy, activate career sources, and run <code>refresh</code> to get a ranked list of new jobs. Everything runs on your own machine.</p>
   <div class="meta">
-    <div>TARGET HOST<span>AWS EC2 (Ubuntu 24.04)</span></div>
-    <div>STACK<span>Compose + Caddy + Ollama</span></div>
-    <div>ORCHESTRATOR<span>Self-hosted n8n</span></div>
+    <div>HOST<span>Your PC (Docker Desktop)</span></div>
+    <div>STACK<span>Postgres + FastAPI + Streamlit</span></div>
+    <div>LOCAL LLM<span>Optional (Ollama profile)</span></div>
     <div>TIMEZONE<span>Asia/Kolkata (IST)</span></div>
   </div>
 </header>
 
 <nav class="toc">
-  <a href="#preflight"><span>01</span>Billing &amp; domain</a>
-  <a href="#ec2"><span>02</span>AWS EC2 &amp; EBS</a>
-  <a href="#sg"><span>03</span>Security groups</a>
-  <a href="#docker"><span>04</span>Server &amp; Docker</a>
-  <a href="#env"><span>05</span>Secrets &amp; .env</a>
-  <a href="#boot"><span>06</span>Launch &amp; Ollama</a>
-  <a href="#n8n"><span>07</span>n8n account &amp; flows</a>
-  <a href="#firstuse"><span>08</span>Dashboard first use</a>
-  <a href="#ops"><span>09</span>Backups &amp; Gmail later</a>
+  <a href="#prereq"><span>01</span>Prerequisites</a>
+  <a href="#env"><span>02</span>Secrets &amp; .env</a>
+  <a href="#boot"><span>03</span>Start the stack</a>
+  <a href="#verify"><span>04</span>Verify</a>
+  <a href="#sources"><span>05</span>Seed &amp; sources</a>
+  <a href="#refresh"><span>06</span>Refresh</a>
+  <a href="#ollama"><span>07</span>Optional Ollama</a>
+  <a href="#ops"><span>08</span>Backups &amp; reset</a>
+  <a href="#v2"><span>09</span>Planned for v2</a>
 </nav>
 
 <div class="container">
 
-<section id="preflight">
-  <div class="section-head"><div class="num">§ 01 / PREFLIGHT</div><h2>Check AWS credits &amp; domain before spending</h2></div>
-  <p class="section-lede">Open-source software has zero license fees, but EC2 compute, EBS storage, and Elastic IPs still bill your AWS account.</p>
-  <div class="prose"><div class="sidenote">Before provisioning</div><div class="prose-body">
-    <p class="lede">Start in the <em class="term">AWS Billing and Cost Management</em> console. Verify your promotional credit balance, expiration date, and which EC2/EBS services are covered. At the same time, create an AWS Budget alert so an accidental oversized instance never surprises you.</p>
+<section id="prereq">
+  <div class="section-head"><div class="num">§ 01 / PREREQUISITES</div><h2>What you need installed</h2></div>
+  <p class="section-lede">No cloud account, domain or open ports. HydraJob binds only to <code>127.0.0.1</code>.</p>
+  <div class="prose"><div class="sidenote">Before you start</div><div class="prose-body">
     <div class="steps">
-      <div class="step"><div><h5>Verify AWS credits</h5><p>Open <strong>AWS Console → Billing and Cost Management → Credits</strong>. Confirm active credits and expiry date.</p></div></div>
-      <div class="step"><div><h5>Create a monthly AWS Budget</h5><p>Go to <strong>Budgets → Create budget → Zero spend / Cost budget</strong>. Set a monthly threshold (e.g., <code>$15</code> and <code>$30</code>) with email alerts at 80% and 100%.</p></div></div>
-      <div class="step"><div><h5>Prepare a domain name (recommended for HTTPS)</h5><p>Caddy automatically provisions Let's Encrypt TLS certificates when <code>DOMAIN_NAME</code> points to your server's public Elastic IP. If you skip a domain for now, Caddy falls back to self-signed TLS on <code>localhost</code>, and n8n webhooks will only be reachable internally or via SSH/SSM port forwarding.</p></div></div>
+      <div class="step"><div><h5>Docker Desktop is running</h5><p>Start Docker Desktop and wait until it reports the engine is running. Check with <code>docker compose version</code>.</p></div></div>
+      <div class="step"><div><h5>Python 3.11+ and Git</h5><p>Needed on the host only for the helper scripts (secret generation, seeding). The app itself runs in containers.</p></div></div>
+      <div class="step"><div><h5>Clone the repo</h5><p><code>git clone</code> it, then open a terminal in the repository folder.</p></div></div>
     </div>
-    <div class="intuition"><div class="concept-tag">LOCAL TEST OPTION FIRST</div><p>Want to test the whole stack on your Windows/Linux laptop before creating an EC2 instance? Start Docker Desktop, copy <code>.env.example</code> to <code>.env</code>, run <code>python supporting_codes/generate_secrets.py</code>, and run <code>docker compose up --build -d</code>. Everything below applies identically to EC2.</p></div>
+    <div class="intuition"><div class="concept-tag">MEMORY</div><p>Postgres, the API and the dashboard run comfortably on a normal laptop. Only the optional Ollama model needs real RAM (roughly 8 GB free for a 7B model). Skip it until you want it.</p></div>
   </div></div>
-  <div class="connect">Next: provisioning the right EC2 instance size so Ollama does not run out of memory</div>
-</section>
-
-<section id="ec2">
-  <div class="section-head"><div class="num">§ 02 / COMPUTE &amp; DISK</div><h2>Provision the AWS EC2 server</h2></div>
-  <p class="section-lede">Ollama is the memory-hungry component; size the instance around the model you plan to run.</p>
-  <div class="prose"><div class="sidenote">Exact EC2 parameters</div><div class="prose-body">
-    <div class="why"><div class="concept-tag">WHY NOT T2.MICRO OR T3.MICRO</div><p>A 1–2 GB RAM free-tier instance will immediately OOM-kill the kernel or container when loading a 7B quantized model alongside PostgreSQL, n8n, FastAPI, and Streamlit.</p></div>
-    <div class="scroll"><table class="t">
-      <tr><th>PARAMETER</th><th>RECOMMENDED VALUE</th><th>NOTES</th></tr>
-      <tr><td>Name &amp; OS</td><td class="m">Ubuntu Server 24.04 LTS (x86_64)</td><td>Clean Docker CE &amp; SSM Agent support.</td></tr>
-      <tr><td>Instance Type (7B model)</td><td class="m">t3a.xlarge or m6i.xlarge (4 vCPU, 16 GB RAM)</td><td>Recommended baseline for <code>qwen2.5:7b-instruct</code> (Q4).</td></tr>
-      <tr><td>Instance Type (3B model)</td><td class="m">t3a.large (2 vCPU, 8 GB RAM)</td><td>Cheaper option for <code>qwen2.5:3b-instruct</code>.</td></tr>
-      <tr><td>EBS Root Volume</td><td class="m">80 GB gp3 (3,000 IOPS, Encrypted)</td><td>OS/Docker (~20 GB) + Ollama weights (~10 GB) + Postgres/n8n/backups (~20+ GB).</td></tr>
-      <tr><td>IAM Instance Profile</td><td class="m">AmazonSSMManagedInstanceCore</td><td>Lets you connect via AWS Systems Manager Session Manager without opening SSH port 22.</td></tr>
-      <tr><td>Elastic IP</td><td class="m">Allocate &amp; Associate 1 Elastic IP</td><td>Prevents public IP changes on reboot; point your DNS <code>A</code> record here.</td></tr>
-    </table></div>
-    <div class="concept"><div class="concept-tag">DNS RECORD</div><h5>Point your domain before starting Caddy</h5><p>In your DNS provider (Route 53, Cloudflare, Namecheap), create an <code>A</code> record for <code>hydrajob.yourdomain.com</code> (and optionally <code>n8n.yourdomain.com</code>) pointing to your EC2 Elastic IP. Wait 1–2 minutes for propagation.</p></div>
-  </div></div>
-  <div class="connect">Next: locking down inbound ports with an EC2 Security Group</div>
-</section>
-
-<section id="sg">
-  <div class="section-head"><div class="num">§ 03 / FIREWALL</div><h2>Configure the Security Group</h2></div>
-  <p class="section-lede">Only Caddy (ports 80 and 443) should ever face the internet. Internal databases and Ollama stay locked inside Docker.</p>
-  <div class="prose"><div class="sidenote">Inbound &amp; outbound</div><div class="prose-body">
-    <div class="scroll"><table class="t">
-      <tr><th>DIRECTION</th><th>PORT / PROTOCOL</th><th>SOURCE</th><th>PURPOSE</th></tr>
-      <tr><td>Inbound</td><td class="m">80 / TCP</td><td class="m">0.0.0.0/0</td><td>HTTP ACME challenge &amp; automatic redirect to HTTPS.</td></tr>
-      <tr><td>Inbound</td><td class="m">443 / TCP</td><td class="m">0.0.0.0/0 (or your /32 IP)</td><td>HTTPS via Caddy (Streamlit + n8n + API).</td></tr>
-      <tr><td>Inbound</td><td class="m">443 / UDP</td><td class="m">0.0.0.0/0</td><td>Optional HTTP/3 (QUIC) for Caddy.</td></tr>
-      <tr><td>Inbound</td><td class="m">22 / TCP</td><td class="m">CLOSED (or your /32 IP only)</td><td>Prefer AWS SSM Session Manager over public SSH.</td></tr>
-      <tr><td>Inbound</td><td class="m">5432, 11434, 8000, 8501, 5678</td><td class="m">NEVER OPEN</td><td>Internal Docker network services only.</td></tr>
-      <tr><td>Outbound</td><td class="m">All traffic</td><td class="m">0.0.0.0/0</td><td>APT/Docker pulls, Let's Encrypt, permitted career-page fetching.</td></tr>
-    </table></div>
-  </div></div>
-  <div class="connect">Next: connecting to the server and installing Docker Engine + log rotation</div>
-</section>
-
-<section id="docker">
-  <div class="section-head"><div class="num">§ 04 / SERVER SETUP</div><h2>Install Docker, log rotation &amp; clone repo</h2></div>
-  <p class="section-lede">Connect via AWS Systems Manager Session Manager and prepare the host before starting containers.</p>
-  <div class="prose"><div class="sidenote">Ubuntu 24.04 commands</div><div class="prose-body">
-    <p>In <strong>EC2 → Instances → Connect → Session Manager</strong>, open a shell and run:</p>
-    <pre class="code">sudo apt-get update
-sudo apt-get install -y ca-certificates curl git python3 python3-yaml
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME") stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list &gt; /dev/null
-
-sudo apt-get update
-sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-sudo usermod -aG docker "$USER"</pre>
-    <h4>Prevent disk exhaustion with Docker log rotation</h4>
-    <pre class="code">sudo tee /etc/docker/daemon.json &gt; /dev/null &lt;&lt;'EOF'
-{
-  "log-driver": "json-file",
-  "log-opts": {
-    "max-size": "20m",
-    "max-file": "5"
-  }
-}
-EOF
-sudo systemctl restart docker
-git clone &lt;YOUR_HYDRAJOB_REPO_URL&gt; ~/HydraJob
-cd ~/HydraJob</pre>
-  </div></div>
-  <div class="connect">Next: generating strong secrets and creating your production .env file</div>
+  <div class="connect">Next: create your secrets file</div>
 </section>
 
 <section id="env">
-  <div class="section-head"><div class="num">§ 05 / SECRETS</div><h2>Generate credentials &amp; configure <code>.env</code></h2></div>
-  <p class="section-lede">Every service reads from a single untracked <code>.env</code> file. Back up <code>N8N_ENCRYPTION_KEY</code> safely.</p>
-  <div class="prose"><div class="sidenote">Environment parameters</div><div class="prose-body">
-    <div class="steps">
-      <div class="step"><div><h5>Generate random secrets</h5><p>Run the built-in helper script (it prints fresh keys without committing anything):</p><pre class="code">cp .env.example .env
-python3 supporting_codes/generate_secrets.py</pre></div></div>
-      <div class="step"><div><h5>Generate your Caddy Basic Auth password hash</h5><p>Caddy protects both the Streamlit dashboard and <code>/n8n/</code> behind Basic Auth in production. Hash your chosen password:</p><pre class="code">docker run --rm caddy:2-alpine caddy hash-password --plaintext 'YourStrongPasswordHere'</pre><p>In <code>.env</code>, escape every <code>$</code> as <code>$$</code> so Docker Compose does not treat <code>$2a$14...</code> as an env var.</p></div></div>
-      <div class="step"><div><h5>Edit <code>.env</code> with these production values</h5>
-        <div class="scroll"><table class="t">
-          <tr><th>VARIABLE</th><th>PRODUCTION VALUE</th><th>WHY</th></tr>
-          <tr><td class="m">APP_ENV</td><td class="m">production</td><td>Enforces strict <code>X-API-Key</code> auth (fail-closed if empty).</td></tr>
-          <tr><td class="m">APP_SECRET_KEY / APP_API_KEY</td><td class="m">(from generate_secrets.py)</td><td>Shared key between FastAPI, Streamlit, and n8n.</td></tr>
-          <tr><td class="m">POSTGRES_PASSWORD / DATABASE_URL</td><td class="m">Strong password + @postgres:5432/hydrajob</td><td>Used by both HydraJob and n8n's separate <code>n8n</code> DB.</td></tr>
-          <tr><td class="m">N8N_ENCRYPTION_KEY</td><td class="m">(64 hex chars)</td><td>Encrypts n8n credentials in Postgres. Never lose this key.</td></tr>
-          <tr><td class="m">DOMAIN_NAME</td><td class="m">hydrajob.yourdomain.com</td><td>Triggers automatic Let's Encrypt HTTPS in <code>Caddyfile</code>.</td></tr>
-          <tr><td class="m">N8N_HOST / N8N_PROTOCOL / N8N_WEBHOOK_URL</td><td class="m">hydrajob.yourdomain.com / https / https://hydrajob.yourdomain.com/n8n/</td><td>Ensures n8n generates valid HTTPS webhook URLs.</td></tr>
-          <tr><td class="m">N8N_SECURE_COOKIE</td><td class="m">true</td><td>Required when serving n8n over HTTPS.</td></tr>
-          <tr><td class="m">OLLAMA_MODEL / OLLAMA_REQUEST_TIMEOUT</td><td class="m">qwen2.5:7b-instruct / 60.0</td><td>Gives CPU inference enough headroom (use <code>90.0</code> if needed).</td></tr>
-        </table></div>
-      </div></div>
-    </div>
+  <div class="section-head"><div class="num">§ 02 / SECRETS</div><h2>Generate credentials &amp; configure <code>.env</code></h2></div>
+  <p class="section-lede">Every service reads one untracked <code>.env</code> file. Never commit it.</p>
+  <div class="prose"><div class="sidenote">Exact steps</div><div class="prose-body">
+    <pre class="code">cp .env.example .env
+python supporting_codes/generate_secrets.py</pre>
+    <div class="scroll"><table class="t">
+      <tr><th>VARIABLE</th><th>VALUE</th><th>NOTES</th></tr>
+      <tr><td class="m">APP_SECRET_KEY</td><td class="m">(from generate_secrets.py)</td><td>Required. Compose refuses to start without it.</td></tr>
+      <tr><td class="m">APP_API_KEY</td><td class="m">(from generate_secrets.py)</td><td>Sent as <code>X-API-Key</code> by the dashboard and the refresh CLI. Leave blank only for throwaway development.</td></tr>
+      <tr><td class="m">POSTGRES_PASSWORD</td><td class="m">(from generate_secrets.py)</td><td>Required.</td></tr>
+      <tr><td class="m">DATABASE_URL</td><td class="m">postgresql+psycopg://hydrajob:&lt;password&gt;@postgres:5432/hydrajob</td><td>The password here must match <code>POSTGRES_PASSWORD</code>.</td></tr>
+    </table></div>
+    <div class="why"><div class="concept-tag">WHY THE PASSWORD MUST MATCH</div><p>The database is created with <code>POSTGRES_PASSWORD</code> on first boot. If <code>DATABASE_URL</code> carries a different password, the backend starts but cannot connect. If you change the password later, run <code>docker compose down -v</code> first (this wipes the database).</p></div>
   </div></div>
-  <div class="connect">Next: starting the production stack, pulling the Ollama model, and migrating the database</div>
+  <div class="connect">Next: start the containers and create the schema</div>
 </section>
 
 <section id="boot">
-  <div class="section-head"><div class="num">§ 06 / LAUNCH</div><h2>Start services, pull Ollama &amp; run migrations</h2></div>
-  <p class="section-lede">Ollama models are never downloaded automatically on container boot; pull once into the persistent volume.</p>
-  <div class="prose"><div class="sidenote">Startup sequence</div><div class="prose-body">
-    <pre class="code"># 1. Validate compose config cleanly
-python3 supporting_codes/verify_compose.py
-
-# 2. Build and start production stack (postgres, ollama, backend, dashboard, n8n, caddy)
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile production up -d --build
-
-# 3. Pull your chosen Ollama model into the persistent ollama_data volume
-docker compose exec ollama ollama pull qwen2.5:7b-instruct
-
-# 4. Run Alembic database migrations (creates all 13 tables)
-docker compose exec backend alembic upgrade head
-
-# 5. Seed the 19 initial companies/sources and 4 search profiles
-docker compose exec -e API_BASE_URL=http://127.0.0.1:8000 backend python -c "print('Backend healthy')"
-API_BASE_URL="https://hydrajob.yourdomain.com" APP_API_KEY="&lt;YOUR_APP_API_KEY&gt;" \
-  python3 supporting_codes/seed_initial_data.py --apply</pre>
-    <div class="worked"><div class="concept-tag">VERIFY BEFORE MOVING ON</div><p>Check <code>https://hydrajob.yourdomain.com/health/ready</code> (should return <code>200 OK</code>) and confirm <code>docker compose ps</code> shows all 6 containers healthy. Verify ports <code>5432</code> and <code>11434</code> are NOT reachable from outside the EC2 host.</p></div>
+  <div class="section-head"><div class="num">§ 03 / LAUNCH</div><h2>Start the stack &amp; run migrations</h2></div>
+  <p class="section-lede">Three containers: Postgres, the FastAPI backend and the Streamlit dashboard.</p>
+  <div class="prose"><div class="sidenote">Commands</div><div class="prose-body">
+    <pre class="code">docker compose up --build -d
+docker compose ps
+docker compose exec backend alembic upgrade head</pre>
+    <p>The first build downloads base images and installs dependencies, so allow a few minutes. <code>docker compose ps</code> should show <code>postgres</code>, <code>backend</code> and <code>dashboard</code> as <em>healthy</em>.</p>
+    <h4>Hot reload while developing</h4>
+    <pre class="code">docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build</pre>
   </div></div>
-  <div class="connect">Next: creating your self-hosted n8n owner account and importing the 4 workflows</div>
+  <div class="connect">Next: confirm everything answers</div>
 </section>
 
-<section id="n8n">
-  <div class="section-head"><div class="num">§ 07 / N8N SETUP</div><h2>Create your n8n account &amp; activate workflows</h2></div>
-  <p class="section-lede">Self-hosted n8n stores your owner account locally in PostgreSQL—no external n8n.cloud account is needed.</p>
-  <div class="prose"><div class="sidenote">Workflow setup</div><div class="prose-body">
+<section id="verify">
+  <div class="section-head"><div class="num">§ 04 / VERIFY</div><h2>Check health and open the dashboard</h2></div>
+  <p class="section-lede">Three quick checks before you load any data.</p>
+  <div class="prose"><div class="sidenote">Checks</div><div class="prose-body">
+    <pre class="code">curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/health/ready
+curl -H "X-API-Key: &lt;APP_API_KEY&gt;" http://127.0.0.1:8000/api/v1/system/status</pre>
+    <ul>
+      <li><code>/health</code> means the API process is up.</li>
+      <li><code>/health/ready</code> also checks PostgreSQL.</li>
+      <li>Open <code>http://127.0.0.1:8501</code> and visit <strong>System Health</strong>. Ollama shows as unavailable unless you started it; that is expected.</li>
+    </ul>
+  </div></div>
+  <div class="connect">Next: load the seed companies and decide which to activate</div>
+</section>
+
+<section id="sources">
+  <div class="section-head"><div class="num">§ 05 / SOURCES</div><h2>Seed data &amp; activate career sources</h2></div>
+  <p class="section-lede">Seeding is safe to repeat. Sources only start scanning once you activate them.</p>
+  <div class="prose"><div class="sidenote">Seed, test, activate</div><div class="prose-body">
+    <pre class="code">python supporting_codes/seed_initial_data.py --apply \
+  --api-base-url http://127.0.0.1:8000 --api-key "&lt;APP_API_KEY&gt;"</pre>
     <div class="steps">
-      <div class="step"><div><h5>Create the n8n Owner Account</h5><p>Open <code>https://hydrajob.yourdomain.com/n8n/</code> (enter your Caddy Basic Auth credentials first). n8n will show its first-run <strong>Set up owner account</strong> screen. Enter your email, name, and a strong password. Skip any optional telemetry/license prompts.</p></div></div>
-      <div class="step"><div><h5>Create the <code>HydraJob X-API-Key</code> Credential</h5><p>In n8n, open <strong>Credentials → Add Credential → Header Auth</strong>:</p>
-        <ul>
-          <li><strong>Name:</strong> <code>HydraJob X-API-Key</code></li>
-          <li><strong>Header Name:</strong> <code>X-API-Key</code></li>
-          <li><strong>Header Value:</strong> paste your <code>APP_API_KEY</code> from <code>.env</code></li>
-        </ul>
-      </div></div>
-      <div class="step"><div><h5>Import all 4 workflows from <code>n8n/workflows/</code></h5><p>Use <strong>Workflows → Import from File</strong> for each of:</p>
-        <ul>
-          <li><code>01_manual_job_intake.json</code> (Webhook → Ingest → Poll → Evaluate)</li>
-          <li><code>02_scheduled_company_scans.json</code> (Every 6h → Scan active sources)</li>
-          <li><code>03_search_execution.json</code> (Daily 09:00 IST → Run active searches)</li>
-          <li><code>04_retry_and_failure_handling.json</code> (Every 2h → Retry bounded failed sources)</li>
-        </ul>
-      </div></div>
-      <div class="step"><div><h5>Attach credentials, test, and activate</h5><p>Open each imported workflow, select <code>HydraJob X-API-Key</code> in every HTTP Request node, click <strong>Test workflow</strong> once to verify <code>200/202</code> responses from <code>http://backend:8000</code>, then toggle the workflow <strong>Active</strong>.</p></div></div>
+      <div class="step"><div><h5>Open Career Sources</h5><p>In the dashboard, open <strong>Career Sources</strong>. Every seeded company starts inactive.</p></div></div>
+      <div class="step"><div><h5>Test each source</h5><p>The test fetches a sample and reports the adapter and the jobs it found. Sources that need configuration or return nothing stay inactive.</p></div></div>
+      <div class="step"><div><h5>Activate the ones that pass</h5><p>Only active sources are scanned by <code>refresh</code>. Requests to a domain are rate limited and <code>robots.txt</code> is respected.</p></div></div>
     </div>
+    <div class="concept"><div class="concept-tag">CLOSING JOBS</div><h5>A missing job is not a closed job</h5><p>A job is marked closed only after three consecutive successful scans that no longer list it. A failed scan never closes anything.</p></div>
   </div></div>
-  <div class="connect">Next: configuring your profile, resumes, and career pages inside the Streamlit dashboard</div>
+  <div class="connect">Next: pull in new jobs and read the digest</div>
 </section>
 
-<section id="firstuse">
-  <div class="section-head"><div class="num">§ 08 / DASHBOARD</div><h2>First-run workflow in the Streamlit UI</h2></div>
-  <p class="section-lede">All 11 pages are live at <code>https://hydrajob.yourdomain.com/</code>. Complete these four setup tasks first.</p>
-  <div class="prose"><div class="sidenote">Interactive checklist</div><div class="prose-body">
-    <div class="widget" id="setup-checklist">
-      <div class="w-tag">INTERACTIVE · LAUNCH CHECKLIST</div>
-      <h5>Track your deployment progress (saved in-page during this session)</h5>
-      <div id="chk-list"></div>
-      <div style="margin-top:14px">
-        <button type="button" class="btn alt" id="chk-reset">RESET CHECKLIST</button>
-      </div>
-      <div class="w-info" id="chk-info">0 of 8 steps completed.</div>
-    </div>
+<section id="refresh">
+  <div class="section-head"><div class="num">§ 06 / REFRESH</div><h2>Run <code>refresh</code> whenever you want an update</h2></div>
+  <p class="section-lede">One command scans active sources, runs saved searches, scores new jobs and prints a ranked digest.</p>
+  <div class="prose"><div class="sidenote">Daily use</div><div class="prose-body">
+    <pre class="code">docker compose exec backend python -m app.cli refresh
+docker compose exec backend python -m app.cli refresh --top 25
+docker compose exec backend python -m app.cli refresh --use-ollama</pre>
+    <ul>
+      <li>Jobs that are <code>INELIGIBLE</code> for your profile are left out of the digest, whatever their score.</li>
+      <li>Jobs that already have an evaluation are not re-scored.</li>
+      <li>If the stack is not running, the command exits with code 1 and tells you to run <code>docker compose up -d</code>.</li>
+      <li>Review jobs and track applications in the dashboard. HydraJob never submits an application for you.</li>
+    </ul>
+    <p>To run it on a schedule, trigger the same command from Windows Task Scheduler while Docker Desktop is running.</p>
   </div></div>
-  <div class="connect">Next: automated backups, updates, and enabling live Gmail later</div>
+  <div class="connect">Next: the optional local model</div>
+</section>
+
+<section id="ollama">
+  <div class="section-head"><div class="num">§ 07 / OPTIONAL</div><h2>Add the local LLM (Ollama)</h2></div>
+  <p class="section-lede">Without Ollama, extraction and scoring use deterministic rules. Turn it on only if you want LLM-assisted extraction.</p>
+  <div class="prose"><div class="sidenote">Opt in</div><div class="prose-body">
+    <pre class="code">docker compose --profile llm up -d
+docker compose exec ollama ollama pull qwen2.5:7b-instruct
+docker compose exec ollama ollama list</pre>
+    <p>Models are never pulled automatically. Ollama is not published on a host port; the backend reaches it over the private Docker network. To use another model, set <code>OLLAMA_MODEL</code> in <code>.env</code> and run <code>docker compose up -d backend</code>.</p>
+  </div></div>
+  <div class="connect">Next: backups and shutting down</div>
 </section>
 
 <section id="ops">
-  <div class="section-head"><div class="num">§ 09 / OPERATIONS</div><h2>Backups, updates &amp; future Gmail OAuth</h2></div>
-  <p class="section-lede">Protect PostgreSQL data before upgrades, and only connect Gmail once job discovery and tracking feel solid.</p>
-  <div class="prose"><div class="sidenote">Day-2 operations</div><div class="prose-body">
-    <h4>Automated PostgreSQL backup cron</h4>
-    <pre class="code">mkdir -p ~/HydraJob/backups
-# Test manual backup:
-docker compose exec -T postgres pg_dump -U hydrajob -d hydrajob | gzip &gt; ~/HydraJob/backups/hydrajob_$(date +%F).sql.gz</pre>
-    <p>Also enable <strong>AWS Data Lifecycle Manager</strong> daily snapshots for your 80 GB EBS volume.</p>
-    <h4>Zero-drama upgrades</h4>
-    <pre class="code">cd ~/HydraJob
-git pull
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile production up -d --build
-docker compose exec backend alembic upgrade head</pre>
-    <h4>Future Step: Enabling Live Gmail Monitoring (Optional)</h4>
-    <p>The backend already includes the 18-category email classifier, ambiguity-aware application matcher, regression-safe confidence policy (<code>&gt;= 0.90</code> auto-update, <code>0.70–0.89</code> review queue), and <code>09_Recruitment_Emails.py</code> UI. When you are ready to connect a real inbox:</p>
+  <div class="section-head"><div class="num">§ 08 / OPERATIONS</div><h2>Backups, stopping and resetting</h2></div>
+  <p class="section-lede">Your data lives in one Docker volume. Back it up before you experiment.</p>
+  <div class="prose"><div class="sidenote">Housekeeping</div><div class="prose-body">
+    <h4>Back up and restore</h4>
+    <pre class="code">mkdir -p backups
+docker compose exec -T postgres pg_dump -U hydrajob -Fc hydrajob &gt; backups/hydrajob.dump
+docker compose exec -T postgres pg_restore -U hydrajob --clean --if-exists -d hydrajob &lt; backups/hydrajob.dump</pre>
+    <h4>Stop or reset</h4>
+    <pre class="code">docker compose down        # stop, keep data
+docker compose down -v     # stop and DELETE the database and pulled models</pre>
+    <h4>Run the tests</h4>
+    <pre class="code">cd backend &amp;&amp; python -m pytest -q
+cd dashboard &amp;&amp; python -m pytest -q tests</pre>
+  </div></div>
+</section>
+
+<section id="v2">
+  <div class="section-head"><div class="num">§ 09 / LATER</div><h2>Planned for v2</h2></div>
+  <p class="section-lede">The code for these exists but is deliberately not wired into the local setup.</p>
+  <div class="prose"><div class="sidenote">Not part of v1</div><div class="prose-body">
     <ul>
-      <li>Create a project in <strong>Google Cloud Console</strong>, enable the <strong>Gmail API</strong>, and configure an OAuth 2.0 Client using the read-only scope <code>https://www.googleapis.com/auth/gmail.readonly</code>.</li>
-      <li>Create a dedicated Gmail label/filter (e.g., <code>HydraJob-Recruitment</code>) so only job emails are synced.</li>
-      <li>Wire the OAuth token loader into <code>ReadOnlyGmailApiAdapter</code> in <code>backend/app/services/email/gmail_adapter.py</code> and schedule <code>POST /api/v1/emails/sync</code> in n8n.</li>
+      <li><strong>AWS hosting:</strong> production compose override, Caddy HTTPS and the deployment guide live in <code>deploy/aws/</code>.</li>
+      <li><strong>Live Gmail sync:</strong> <code>ReadOnlyGmailApiAdapter</code> in <code>backend/app/services/email/</code>. Synthetic test emails work today; the Recruitment Emails page says so.</li>
+      <li><strong>Scheduled orchestration:</strong> the n8n workflows are archived in <code>to_delete/n8n/</code>.</li>
     </ul>
   </div></div>
 </section>
 
-</div>
-
 <div class="pipeline-final">
   <div class="pipeline-final-inner">
-    <div class="eyebrow">END-TO-END LAUNCH FLOW</div>
-    <h2>Four stages from blank AWS account to autonomous discovery</h2>
-    <p class="sub">Do each stage in order; do not turn on scheduled n8n scans until Stage 3 manual tests succeed.</p>
+    <div class="eyebrow">END-TO-END FLOW</div>
+    <h2>Four stages from clone to a ranked digest</h2>
+    <p class="sub">Do each stage in order; do not activate a source until its test succeeds.</p>
     <div class="stages">
-      <div class="stage"><div class="stage-num">STAGE 01</div><h3>Provision EC2</h3><p>Check credits, set Budget alerts, launch Ubuntu 24.04 on 16 GB RAM + 80 GB gp3 EBS, attach SSM role &amp; Elastic IP.</p><div class="metric">Ports: 80, 443 only</div></div>
-      <div class="stage"><div class="stage-num">STAGE 02</div><h3>Boot Stack</h3><p>Install Docker + log rotation, generate <code>.env</code> secrets, start Compose production profile, pull Ollama model, run Alembic.</p><div class="metric">/health/ready → 200 OK</div></div>
-      <div class="stage"><div class="stage-num">STAGE 03</div><h3>Seed &amp; Verify</h3><p>Run <code>seed_initial_data.py --apply</code>, open Streamlit, verify profile/resumes, test 1–2 career sources &amp; 1 job URL.</p><div class="metric">19 seed sources ready</div></div>
-      <div class="stage"><div class="stage-num">STAGE 04</div><h3>Activate n8n</h3><p>Create n8n owner account, add <code>HydraJob X-API-Key</code> Header Auth, import 4 workflows, test once, toggle Active.</p><div class="metric">Timezone: Asia/Kolkata</div></div>
+      <div class="stage"><div class="stage-num">STAGE 01</div><h3>Configure</h3><p>Start Docker Desktop, copy <code>.env.example</code>, generate secrets, make <code>DATABASE_URL</code> match the password.</p><div class="metric">.env never committed</div></div>
+      <div class="stage"><div class="stage-num">STAGE 02</div><h3>Boot</h3><p>Run <code>docker compose up --build -d</code> then <code>alembic upgrade head</code>.</p><div class="metric">/health/ready → 200 OK</div></div>
+      <div class="stage"><div class="stage-num">STAGE 03</div><h3>Seed &amp; activate</h3><p>Run the seed script, test each source in Career Sources, activate the ones that pass.</p><div class="metric">Only tested sources active</div></div>
+      <div class="stage"><div class="stage-num">STAGE 04</div><h3>Refresh</h3><p>Run <code>python -m app.cli refresh</code> and review the digest in the dashboard.</p><div class="metric">Timezone: Asia/Kolkata</div></div>
     </div>
   </div>
+</div>
+
+<div class="widget">
+  <div class="w-tag">CHECKLIST</div>
+  <h5>First-run checklist</h5>
+  <div id="chk-list"></div>
+  <div class="w-info" id="chk-info"></div>
+  <button class="btn alt" id="chk-reset" type="button">RESET</button>
 </div>
 
 <div class="cheat">
   <div class="cheat-inner">
     <div class="eyebrow">QUICK REFERENCE</div>
     <h2>Operator cheat sheet</h2>
-    <p class="cheat-sub">The exact ports, commands, and safety rules to keep beside your terminal.</p>
+    <p class="cheat-sub">The ports and commands to keep beside your terminal.</p>
     <div class="cheat-grid">
-      <div class="cheat-card"><h4>PUBLIC ENDPOINTS</h4><div class="big">80 &amp; 443 only</div><div class="big-label">CADDY REVERSE PROXY</div><dl><dt>Dashboard</dt> <dd>https://&lt;domain&gt;/</dd><dt>n8n UI</dt> <dd>https://&lt;domain&gt;/n8n/</dd><dt>Health</dt> <dd>https://&lt;domain&gt;/health/ready</dd></dl></div>
-      <div class="cheat-card"><h4>INTERNAL PORTS</h4><div class="big">Never exposed</div><div class="big-label">HYDRAJOB_INTERNAL NETWORK</div><dl><dt>PostgreSQL</dt> <dd>postgres:5432</dd><dt>Ollama</dt> <dd>ollama:11434</dd><dt>Backend / UI</dt> <dd>backend:8000 / dashboard:8501</dd></dl></div>
-      <div class="cheat-card"><h4>OLLAMA MODEL PULL</h4><div class="big">qwen2.5:7b-instruct</div><div class="big-label">EXPLICIT DOWNLOAD</div><dl><dt>Pull</dt> <dd>docker compose exec ollama ollama pull qwen2.5:7b-instruct</dd><dt>List</dt> <dd>docker compose exec ollama ollama list</dd></dl></div>
-      <div class="cheat-card"><h4>DB MIGRATIONS</h4><div class="big">Alembic head</div><div class="big-label">SCHEMA EVOLUTION</div><dl><dt>Upgrade</dt> <dd>docker compose exec backend alembic upgrade head</dd><dt>Backup</dt> <dd>pg_dump -U hydrajob -d hydrajob</dd></dl></div>
-      <div class="cheat-card"><h4>N8N CREDENTIAL</h4><div class="big">Header Auth</div><div class="big-label">HYDRAJOB X-API-KEY</div><dl><dt>Header</dt> <dd>X-API-Key</dd><dt>Value</dt> <dd>APP_API_KEY from .env</dd><dt>Base URL</dt> <dd>http://backend:8000</dd></dl></div>
-      <div class="cheat-card"><h4>SEED &amp; VERIFY</h4><div class="big">supporting_codes/</div><div class="big-label">HELPER SCRIPTS</div><dl><dt>Secrets</dt> <dd>generate_secrets.py</dd><dt>Compose</dt> <dd>verify_compose.py</dd><dt>Seed</dt> <dd>seed_initial_data.py --apply</dd></dl></div>
+      <div class="cheat-card"><h4>LOCAL ENDPOINTS</h4><div class="big">127.0.0.1 only</div><div class="big-label">NOT REACHABLE FROM THE NETWORK</div><dl><dt>Dashboard</dt> <dd>http://127.0.0.1:8501</dd><dt>API</dt> <dd>http://127.0.0.1:8000</dd><dt>Swagger</dt> <dd>http://127.0.0.1:8000/docs</dd></dl></div>
+      <div class="cheat-card"><h4>REFRESH</h4><div class="big">python -m app.cli</div><div class="big-label">RUN INSIDE THE BACKEND CONTAINER</div><dl><dt>Run</dt> <dd>docker compose exec backend python -m app.cli refresh</dd><dt>More</dt> <dd>--top 25, --use-ollama</dd></dl></div>
+      <div class="cheat-card"><h4>OPTIONAL OLLAMA</h4><div class="big">qwen2.5:7b-instruct</div><div class="big-label">EXPLICIT DOWNLOAD</div><dl><dt>Start</dt> <dd>docker compose --profile llm up -d</dd><dt>Pull</dt> <dd>docker compose exec ollama ollama pull qwen2.5:7b-instruct</dd></dl></div>
+      <div class="cheat-card"><h4>DB MIGRATIONS</h4><div class="big">Alembic head</div><div class="big-label">SCHEMA EVOLUTION</div><dl><dt>Upgrade</dt> <dd>docker compose exec backend alembic upgrade head</dd></dl></div>
+      <div class="cheat-card"><h4>BACKUP</h4><div class="big">pg_dump</div><div class="big-label">INTO backups/</div><dl><dt>Dump</dt> <dd>docker compose exec -T postgres pg_dump -U hydrajob -Fc hydrajob</dd></dl></div>
+      <div class="cheat-card"><h4>HELPER SCRIPTS</h4><div class="big">supporting_codes/</div><div class="big-label">LOCAL ONLY</div><dl><dt>Secrets</dt> <dd>generate_secrets.py</dd><dt>Compose</dt> <dd>verify_compose.py</dd><dt>Seed</dt> <dd>seed_initial_data.py --apply</dd></dl></div>
     </div>
   </div>
 </div>
 
 <footer>
-  <span>HYDRAJOB · SEQUENTIAL SETUP &amp; AWS DEPLOYMENT JOURNEY</span>
+  <span>HYDRAJOB · LOCAL-FIRST SETUP JOURNEY</span>
   <span>TIMEZONE: ASIA/KOLKATA</span>
 </footer>
 
@@ -420,14 +357,14 @@ docker compose exec backend alembic upgrade head</pre>
 (function(){
   function $(id){return document.getElementById(id);}
   var items=[
-    "1. Verify AWS credits & set a monthly AWS Budget alert ($15/$30).",
-    "2. Launch Ubuntu 24.04 EC2 (t3a.xlarge 16 GB RAM, 80 GB gp3 EBS, SSM role, Elastic IP) + Security Group (80/443 only).",
-    "3. Install Docker Engine + Compose plugin, configure /etc/docker/daemon.json log rotation, clone HydraJob.",
-    "4. Run generate_secrets.py & caddy hash-password, then populate .env (APP_ENV=production).",
-    "5. Start production Compose stack, pull Ollama model (qwen2.5:7b-instruct), run alembic upgrade head.",
-    "6. Run seed_initial_data.py --apply to load the 19 seed companies & 4 search configs.",
-    "7. Open /n8n/, create owner account, add 'HydraJob X-API-Key' Header Auth, import & activate 4 workflows.",
-    "8. Open Streamlit dashboard: verify 10_System_Health, upload resume text in 05_Profile_and_Resumes, test 1 job URL."
+    "1. Start Docker Desktop and clone the repo.",
+    "2. Copy .env.example to .env, run generate_secrets.py, and make DATABASE_URL use the same password as POSTGRES_PASSWORD.",
+    "3. Run docker compose up --build -d, then docker compose exec backend alembic upgrade head.",
+    "4. Check /health and /health/ready, then open the dashboard on port 8501.",
+    "5. Run seed_initial_data.py --apply.",
+    "6. In Career Sources, test each company and activate only the ones that pass.",
+    "7. Run docker compose exec backend python -m app.cli refresh and review the digest.",
+    "8. (Optional) Start the llm profile and pull qwen2.5:7b-instruct."
   ];
   var state={done:{}};
   function render(){
