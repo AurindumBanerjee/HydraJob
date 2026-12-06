@@ -1,4 +1,4 @@
-"""System Health page: FastAPI, PostgreSQL, Ollama, n8n, scan runs, and retries."""
+"""System Health page: FastAPI, PostgreSQL, Ollama, scan runs, and retries."""
 
 from __future__ import annotations
 

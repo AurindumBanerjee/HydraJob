@@ -159,7 +159,7 @@ def render_phase0_dashboard(show_endpoint_breakdown: bool = True) -> None:
         number="02",
         label="Core Services",
         title="Subsystem Reachability",
-        subtitle="FastAPI API tier, PostgreSQL source of truth, local Ollama, and n8n orchestrator.",
+        subtitle="FastAPI API tier, PostgreSQL source of truth, and the optional local Ollama.",
     )
 
     c1, c2, c3, c4 = st.columns(4)
@@ -209,10 +209,10 @@ def render_phase0_dashboard(show_endpoint_breakdown: bool = True) -> None:
 
     with c4:
         render_service_card(
-            title="n8n Orchestrator",
+            title="Refresh Command",
             status="info",
-            subtitle="Scheduled triggers & webhook intake",
-            detail="Calls FastAPI internal routes using X-API-Key",
+            subtitle="Run periodically to pull new jobs",
+            detail="docker compose exec backend python -m app.cli refresh",
         )
 
     render_section_kicker(
