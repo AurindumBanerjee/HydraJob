@@ -135,6 +135,13 @@ def get_resume(db: Session, resume_id: UUID) -> Resume:
     return resume
 
 
+def get_resume_by_name(db: Session, name: str) -> Resume | None:
+    """Return the non-archived resume with this exact name, if any."""
+    return db.scalars(
+        select(Resume).where(Resume.name == name, Resume.is_archived.is_(False))
+    ).first()
+
+
 def create_resume(db: Session, payload: ResumeCreate) -> Resume:
     """Create a resume version, maintaining a single preferred resume if requested."""
     if payload.is_preferred:

@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, verify_api_key
@@ -16,6 +16,7 @@ from app.schemas.profile import (
     UserProfileResponse,
     UserProfileUpdate,
 )
+from app.services.resumes import detect_resume_skills, extract_resume_text
 
 router = APIRouter(dependencies=[Depends(verify_api_key)])
 
@@ -71,6 +72,53 @@ def create_resume(
 ) -> ResumeResponse:
     """Create a resume version."""
     resume = crud.create_resume(db, payload)
+    return ResumeResponse.model_validate(resume)
+
+
+@router.post(
+    "/resumes/upload",
+    response_model=ResumeResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["resumes"],
+)
+async def upload_resume(
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File(description="Resume as PDF, TXT or MD")],
+    name: Annotated[str | None, Form()] = None,
+    is_preferred: Annotated[bool, Form()] = False,
+) -> ResumeResponse:
+    """Read a resume file, extract its text and skills, and save it as a resume version.
+
+    Uploading again under the same name replaces that version's text instead of adding a copy.
+    """
+    text, file_type = extract_resume_text(await file.read(), file.filename)
+    version_name = (name or (file.filename or "Resume").rsplit(".", 1)[0]).strip()[:200]
+    skills = detect_resume_skills(text)
+
+    existing = crud.get_resume_by_name(db, version_name)
+    if existing is not None:
+        changes: dict[str, object] = {
+            "file_path": file.filename or None,
+            "file_type": file_type,
+            "extracted_text": text,
+            "skills": skills,
+        }
+        if is_preferred:
+            changes["is_preferred"] = True
+        resume = crud.update_resume(db, existing.id, ResumeUpdate(**changes))
+        return ResumeResponse.model_validate(resume)
+
+    resume = crud.create_resume(
+        db,
+        ResumeCreate(
+            name=version_name,
+            file_path=file.filename,
+            file_type=file_type,
+            extracted_text=text,
+            skills=skills,
+            is_preferred=is_preferred,
+        ),
+    )
     return ResumeResponse.model_validate(resume)
 
 
