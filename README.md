@@ -33,14 +33,16 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
    python supporting_codes/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
    ```
 
-4. **Activate sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources**, test each company, and activate those that pass. All 19 seeds start inactive.
+4. **Activate sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources**, test each company, and activate those that pass. Seeds start inactive; 25 of the 35 in `config/company_sources.yaml` are verified and ready to activate (see [docs/sources.md](docs/sources.md)).
 
 5. **Refresh for new jobs** (run as often as you like)
    ```bash
    docker compose exec backend python -m app.cli refresh
    docker compose exec backend python -m app.cli refresh --use-ollama --top 25
    ```
-   It scans active sources, runs saved searches, scores new jobs and prints a ranked digest. To automate it, schedule that command with Windows Task Scheduler while Docker is running.
+   It scans active sources, runs saved searches, scores the jobs first seen since the last refresh and prints a ranked digest. The first run reports everything; later runs report only what is new, and the Jobs page marks those with `NEW`. `--since 2026-12-01` and `--all` look back without moving that marker.
+
+   On Windows, `scripts/refresh.ps1` does the same and writes a markdown digest to `digests/YYYY-MM-DD.md` (starting and stopping the stack if needed). `scripts/backup.ps1` takes a database backup. [docs/scheduling_windows.md](docs/scheduling_windows.md) shows how to schedule both with Task Scheduler.
 
 Local endpoints (bound to `127.0.0.1`): dashboard `:8501`, API `:8000` (Swagger at `/docs`).
 
@@ -154,10 +156,12 @@ curl -fsS -X PATCH "$API/api/v1/applications/<APP_UUID>/status" \
 mkdir -p backups
 docker compose exec -T postgres pg_dump -U hydrajob -Fc hydrajob > backups/hydrajob.dump
 
+# Or, on Windows: scripts/backup.ps1 (writes backups/hydrajob-YYYYMMDD-HHmm.dump)
+
 # Restore
 docker compose exec -T postgres pg_restore -U hydrajob --clean --if-exists -d hydrajob < backups/hydrajob.dump
 ```
 
 ---
 
-Docs: [setup](docs/setup.md) · [architecture](docs/architecture.md) · [database schema](docs/database_schema.md) · [UI style guide](docs/ui_style_guide.md) · [AWS (v2)](deploy/aws/deployment_aws.md)
+Docs: [setup](docs/setup.md) · [scoring](docs/scoring.md) · [sources](docs/sources.md) · [scheduling](docs/scheduling_windows.md) · [architecture](docs/architecture.md) · [database schema](docs/database_schema.md) · [UI style guide](docs/ui_style_guide.md) · [AWS (v2)](deploy/aws/deployment_aws.md)
