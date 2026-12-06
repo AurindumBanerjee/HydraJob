@@ -141,13 +141,25 @@ def test_canonicalize_job_url_strips_tracking_fragments_and_trailing_slash() -> 
     raw = (
         "HTTPS://Boards.Greenhouse.IO:443/acme/jobs/12345/"
         "?utm_source=linkedin&utm_medium=social&gh_src=xyz&gh_jid=12345"
-        "&ashby_jid=9&ref=top&source=x&fbclid=fb&gclid=gc&dept=ai&id=42#apply-now"
+        "&ref=top&source=x&fbclid=fb&gclid=gc&dept=ai&id=42#apply-now"
     )
     assert (
         canonicalize_job_url(raw)
         == "https://boards.greenhouse.io/acme/jobs/12345?dept=ai&id=42"
     )
     assert canonicalize_job_url("http://Example.com:80/") == "http://example.com"
+
+
+def test_job_ids_in_the_query_keep_company_hosted_boards_apart() -> None:
+    first = canonicalize_job_url("https://www.mongodb.com/careers/job/?gh_jid=111&gh_src=abc")
+    second = canonicalize_job_url("https://www.mongodb.com/careers/job/?gh_jid=222&gh_src=abc")
+    assert first == "https://www.mongodb.com/careers/job?gh_jid=111"
+    assert second == "https://www.mongodb.com/careers/job?gh_jid=222"
+    ashby = canonicalize_job_url("https://example.com/careers?ashby_jid=abc-1&utm_source=x")
+    assert ashby == "https://example.com/careers?ashby_jid=abc-1"
+    # When the id is already in the path the parameter adds nothing.
+    redundant = canonicalize_job_url("https://jobs.ashbyhq.com/acme/abc-1?ashby_jid=abc-1")
+    assert redundant == "https://jobs.ashbyhq.com/acme/abc-1"
 
 
 # ---------------------------------------------------------------------------

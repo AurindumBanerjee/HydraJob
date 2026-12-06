@@ -122,3 +122,18 @@ def test_scan_keeps_sibling_openings_and_merges_a_pasted_copy(db_session: Sessio
     pasted, pasted_new, _ = _upsert(db_session, company, "https://other.example/apply?x=1", None)
     assert not pasted_new and pasted.id in {first.id, second.id}
     assert len(db_session.scalars(select(Job)).all()) == 2
+
+
+def test_a_board_id_match_refreshes_the_stored_link(db_session: Session) -> None:
+    company = Company(name="Jane Street", normalized_name="jane street")
+    db_session.add(company)
+    db_session.flush()
+    kwargs = {"source_type": "json_api", "dedup_index": workflows.build_dedup_index(db_session)}
+    job, _, _ = _upsert(db_session, company, "https://js.example/careers/job", "1", **kwargs)
+
+    same, is_new, _ = _upsert(
+        db_session, company, "https://js.example/careers/job?gh_jid=1", "1", **kwargs
+    )
+    assert not is_new and same.id == job.id
+    assert same.canonical_url == "https://js.example/careers/job?gh_jid=1"
+    assert same.application_url == "https://js.example/careers/job?gh_jid=1"

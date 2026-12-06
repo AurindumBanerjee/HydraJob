@@ -2,11 +2,14 @@
 
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+# Not listed on purpose: gh_jid and ashby_jid. They carry the job id when a company serves its
+# Greenhouse or Ashby board on its own site (".../careers/job?gh_jid=123"); dropping them there
+# would make every posting on that site look like one URL. They are dropped only when the id is
+# already in the path ("/acme/jobs/123?gh_jid=123"), where they add nothing.
+JOB_ID_QUERY_PARAMS = frozenset({"gh_jid", "ashby_jid"})
 TRACKING_QUERY_PARAMS = frozenset(
     {
         "gh_src",
-        "gh_jid",
-        "ashby_jid",
         "ref",
         "source",
         "fbclid",
@@ -51,7 +54,13 @@ def canonicalize_job_url(url: str) -> str:
     path = parts.path.rstrip("/")
 
     query_pairs = parse_qsl(parts.query, keep_blank_values=True)
-    filtered_pairs = [(k, v) for k, v in query_pairs if not is_tracking_query_param(k)]
+    path_segments = {segment for segment in path.split("/") if segment}
+    filtered_pairs = [
+        (k, v)
+        for k, v in query_pairs
+        if not is_tracking_query_param(k)
+        and not (k.lower() in JOB_ID_QUERY_PARAMS and v in path_segments)
+    ]
     filtered_pairs.sort(key=lambda item: (item[0], item[1]))
     query = urlencode(filtered_pairs, doseq=True)
 

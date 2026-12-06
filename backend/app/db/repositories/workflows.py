@@ -221,6 +221,14 @@ def upsert_extracted_job(
                     existing_job.is_active = True
                 existing_job.missing_scan_count = 0
                 changed = True
+            if (
+                decision.match_reason == "source_external_id"
+                and existing_job.canonical_url != canonical_url[:1000]
+            ):
+                # Same board id, new URL form: keep the job's link current.
+                existing_job.canonical_url = canonical_url[:1000]
+                existing_job.application_url = (extracted.application_url or source_url)[:1000]
+                changed = True
             existing_job.last_seen_at = now
             if changed:
                 existing_job.last_changed_at = now
