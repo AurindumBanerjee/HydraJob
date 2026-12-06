@@ -39,7 +39,7 @@
     <text x="48" y="142" class="step-num">STAGE 01A / MANUAL</text>
     <text x="48" y="160" class="node-title">Job URL Submission</text>
     <text x="48" y="178" class="node-meta">POST /api/v1/jobs/ingest</text>
-    <text x="48" y="194" class="node-sub">Dashboard or n8n Webhook</text>
+    <text x="48" y="194" class="node-sub">Dashboard or API client</text>
   </g>
 
   <g>
