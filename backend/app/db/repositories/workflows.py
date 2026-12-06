@@ -36,13 +36,8 @@ from app.services.email import (
     is_status_regression,
     match_email_to_applications,
 )
-from app.services.matching import (
-    JobRequirementsSnapshot,
-    ProfileSnapshot,
-    ResumeSnapshot,
-    aevaluate_job,
-    generate_application_tasks,
-)
+from app.services.matching import aevaluate_job, generate_application_tasks
+from app.services.matching.snapshots import job_snapshot, profile_snapshot, resume_snapshots
 from app.services.scraping import (
     DiscoveredJobSummary,
     ExistingJobFingerprint,
@@ -453,65 +448,14 @@ async def evaluate_job_and_create_tasks(
     else:
         resume_rows, _ = crud.list_resumes(db, include_archived=False, limit=50, offset=0)
 
-    work_auths = (
-        [profile.work_authorization]
-        if profile.work_authorization
-        else []
-    )
-    profile_snapshot = ProfileSnapshot(
-        name=profile.name,
-        degree=profile.degree,
-        branch=profile.branch,
-        university=profile.university,
-        graduation_year=profile.graduation_year,
-        cgpa=profile.cgpa,
-        experience_summary=profile.experience_summary,
-        skills=list(profile.skills),
-        projects=list(profile.projects),
-        preferred_roles=list(profile.preferred_roles),
-        preferred_locations=list(profile.preferred_locations),
-        excluded_locations=list(profile.excluded_locations),
-        work_authorizations=work_auths,
-        experience_years=profile.experience_years or 0.0,
-        min_salary_lpa=profile.min_salary_lpa,
-        remote_in_india_ok=profile.remote_in_india_ok,
-    )
-    resume_snapshots = [
-        ResumeSnapshot(
-            id=str(r.id),
-            name=r.name,
-            skills=list(r.skills),
-            extracted_text=r.extracted_text,
-            is_preferred=r.is_preferred,
-            is_active=r.is_active,
-        )
-        for r in resume_rows
-        if r.is_active and not r.is_archived
-    ]
-    job_snapshot = JobRequirementsSnapshot(
-        job_id=str(job.id),
-        title=job.title,
-        company=company.name if company else None,
-        description=job.description,
-        location=job.location,
-        country=job.country,
-        employment_type=job.employment_type,
-        workplace_type=job.workplace_type,
-        experience_requirement=job.experience_requirement,
-        graduation_year_requirement=job.graduation_year_requirement,
-        degree_requirement=job.degree_requirement,
-        salary_text=job.salary,
-        salary_currency=job.currency,
-        required_skills=list(job.required_skills),
-        preferred_skills=list(job.preferred_skills),
-        responsibilities=list(job.responsibilities),
-        qualifications=list(job.qualifications),
-    )
+    profile_snap = profile_snapshot(profile)
+    resume_snaps = resume_snapshots(resume_rows)
+    job_snap = job_snapshot(job, company.name if company else None)
 
     result = await aevaluate_job(
-        profile=profile_snapshot,
-        job=job_snapshot,
-        resumes=resume_snapshots,
+        profile=profile_snap,
+        job=job_snap,
+        resumes=resume_snaps,
         use_ollama=use_ollama,
     )
 
