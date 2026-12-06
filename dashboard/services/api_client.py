@@ -272,6 +272,8 @@ class HydraJobApiClient:
         *,
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
+        files: dict[str, Any] | None = None,
+        form: dict[str, Any] | None = None,
     ) -> tuple[httpx.Response | None, str | None]:
         """Execute an HTTP request and translate transport failures into friendly messages."""
         try:
@@ -280,6 +282,8 @@ class HydraJobApiClient:
                 path,
                 params=_clean_params(params),
                 json=json_body,
+                files=files,
+                data=form,
             )
             return response, None
         except httpx.TimeoutException:
@@ -323,10 +327,12 @@ class HydraJobApiClient:
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
         expect_list: bool = False,
+        files: dict[str, Any] | None = None,
+        form: dict[str, Any] | None = None,
     ) -> ApiResponse:
         """Call a FastAPI JSON endpoint and normalize data, pagination, and errors."""
         response, transport_err = self._safe_request(
-            method, path, params=params, json_body=json_body
+            method, path, params=params, json_body=json_body, files=files, form=form
         )
         if response is None:
             return ApiResponse(ok=False, error=transport_err)
@@ -621,6 +627,25 @@ class HydraJobApiClient:
     def create_resume(self, payload: dict[str, Any]) -> ApiResponse:
         """Create a resume record via ``POST /api/v1/resumes``."""
         return self._request_api("POST", "/api/v1/resumes", json_body=payload)
+
+    def upload_resume(
+        self,
+        filename: str,
+        content: bytes,
+        *,
+        name: str | None = None,
+        is_preferred: bool = False,
+    ) -> ApiResponse:
+        """Upload a resume file via ``POST /api/v1/resumes/upload`` (multipart)."""
+        form: dict[str, Any] = {"is_preferred": "true" if is_preferred else "false"}
+        if name:
+            form["name"] = name
+        return self._request_api(
+            "POST",
+            "/api/v1/resumes/upload",
+            files={"file": (filename, content)},
+            form=form,
+        )
 
     def update_resume(self, resume_id: str, payload: dict[str, Any]) -> ApiResponse:
         """Update an existing resume record via ``PUT /api/v1/resumes/{id}``."""

@@ -339,3 +339,26 @@ def test_all_crud_discovery_and_email_client_endpoints() -> None:
     assert ("POST", "/api/v1/discovery/run-search/sr1") in recorded_routes
     assert ("POST", "/api/v1/emails/ingest-synthetic") in recorded_routes
     assert ("POST", "/api/v1/emails/e1/review") in recorded_routes
+
+
+def test_upload_resume_posts_multipart_with_form_fields() -> None:
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["type"] = request.headers.get("content-type", "")
+        seen["body"] = request.content
+        return httpx.Response(201, json={"id": "r1", "name": "cv"})
+
+    client = HydraJobApiClient(
+        base_url="http://api.test", transport=httpx.MockTransport(handler)
+    )
+    result = client.upload_resume("cv.pdf", b"%PDF-1.4 data", name="cv", is_preferred=True)
+
+    assert result.ok
+    assert seen["path"] == "/api/v1/resumes/upload"
+    assert str(seen["type"]).startswith("multipart/form-data")
+    body = seen["body"]
+    assert isinstance(body, bytes)
+    assert b'filename="cv.pdf"' in body and b"%PDF-1.4 data" in body
+    assert b'name="is_preferred"' in body and b"true" in body

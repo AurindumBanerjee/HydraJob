@@ -85,9 +85,29 @@ def main() -> None:
             "Key Projects (comma-separated)",
             value=format_csv_list(profile.get("projects")),
         )
-        work_auth = st.text_input(
+        w1, w2, w3, w4 = st.columns(4)
+        work_auth = w1.text_input(
             "Work Authorization",
             value=str(profile.get("work_authorization") or ""),
+        )
+        exp_years = w2.number_input(
+            "Experience (years)",
+            min_value=0.0,
+            max_value=60.0,
+            step=0.25,
+            value=float(profile.get("experience_years") or 0.0),
+        )
+        min_salary = w3.number_input(
+            "Salary floor (LPA, 0 = none)",
+            min_value=0.0,
+            max_value=1000.0,
+            step=1.0,
+            value=float(profile.get("min_salary_lpa") or 0.0),
+            help="Roles that state pay below this are flagged and capped below GOOD.",
+        )
+        remote_ok = w4.checkbox(
+            "Remote within India is fine",
+            value=bool(profile.get("remote_in_india_ok", True)),
         )
         r1, r2, r3 = st.columns(3)
         pref_roles = r1.text_input(
@@ -115,6 +135,9 @@ def main() -> None:
                 "skills": parse_csv_list(skills),
                 "projects": parse_csv_list(projects),
                 "work_authorization": work_auth.strip() or None,
+                "experience_years": float(exp_years),
+                "min_salary_lpa": float(min_salary) if min_salary > 0 else None,
+                "remote_in_india_ok": bool(remote_ok),
                 "preferred_roles": parse_csv_list(pref_roles),
                 "preferred_locations": parse_csv_list(pref_locs),
                 "excluded_locations": parse_csv_list(excl_locs),
@@ -131,6 +154,28 @@ def main() -> None:
         title="Resume Versions",
         subtitle="Manage role-specific resume versions, preferred default, and extracted skills.",
     )
+    with st.expander("Upload Resume (PDF)", expanded=False), st.form("upload_resume_form"):
+        up_file = st.file_uploader("Resume file", type=["pdf", "txt", "md"])
+        up_name = st.text_input(
+            "Version name",
+            placeholder="Defaults to the file name; the same name replaces that version",
+        )
+        up_pref = st.checkbox("Mark as Preferred Resume", value=False, key="up_pref")
+        if st.form_submit_button("Upload and Read Resume", type="primary"):
+            if up_file is None:
+                st.warning("Choose a file first.")
+            else:
+                with build_api_client_from_env() as client:
+                    uploaded = client.upload_resume(
+                        up_file.name,
+                        up_file.getvalue(),
+                        name=up_name.strip() or None,
+                        is_preferred=up_pref,
+                    )
+                if not show_api_error(uploaded, "Upload Resume"):
+                    st.success("Resume read and saved. Skills were detected from its text.")
+                    st.rerun()
+
     with st.expander("Add Resume Version", expanded=False), st.form("add_resume_form"):
         r_name = st.text_input("Resume Name *", placeholder="ML & LLM Engineer Resume v2")
         rc1, rc2 = st.columns(2)
