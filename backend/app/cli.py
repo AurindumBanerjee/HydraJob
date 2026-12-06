@@ -4,10 +4,18 @@ Usage (inside the backend container):
     docker compose exec backend python -m app.cli refresh
     docker compose exec backend python -m app.cli refresh --use-ollama --top 20
 
-`refresh` scans every active company source, runs saved searches, evaluates
-newly discovered jobs against the profile, and prints a ranked digest.
-It talks to the running FastAPI app over HTTP so all business rules stay in
-the API layer.
+Or from the host, against the published API (this is what scripts/refresh.ps1 does):
+    python -m app.cli refresh --format markdown --out digests/2026-12-06.md
+
+`refresh` scans every active company source, runs saved searches, evaluates the jobs first seen
+since the last refresh, and prints a ranked digest (text, or a markdown file). It talks to the
+running FastAPI app over HTTP so all business rules stay in the API layer.
+
+Which jobs count as new:
+    default         first seen after the previous refresh finished (everything, the first time)
+    --since DATE    first seen after DATE (YYYY-MM-DD or an ISO timestamp); a look-back
+    --all           every active job; a look-back
+The default run records itself as the new "last refresh" when it finishes; look-backs do not.
 """
 
 from __future__ import annotations
@@ -15,11 +23,17 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
 
 DEFAULT_API = os.environ.get("HYDRAJOB_API_URL", "http://127.0.0.1:8000")
+DEFAULT_NOTES_DIR = os.environ.get("HYDRAJOB_NOTES_DIR", "")
+PAGE_SIZE = 200
+# Digest sections: how much of each evaluation's text a table cell may carry.
+_FLAG_WIDTH = 110
 
 
 def _client(api: str, timeout: float) -> httpx.Client:
@@ -31,9 +45,39 @@ def _client(api: str, timeout: float) -> httpx.Client:
 
 
 def _items(client: httpx.Client, path: str, **params: Any) -> list[dict[str, Any]]:
-    resp = client.get(path, params={"limit": 200, **params})
+    """One page (up to 200 rows) of a list endpoint."""
+    resp = client.get(path, params={"limit": PAGE_SIZE, **params})
     resp.raise_for_status()
     return list(resp.json().get("items", []))
+
+
+def _all_items(client: httpx.Client, path: str, **params: Any) -> list[dict[str, Any]]:
+    """Every row of a paginated list endpoint."""
+    rows: list[dict[str, Any]] = []
+    while True:
+        resp = client.get(path, params={**params, "limit": PAGE_SIZE, "offset": len(rows)})
+        resp.raise_for_status()
+        body = resp.json()
+        page = list(body.get("items", []))
+        rows.extend(page)
+        if not page or len(rows) >= int(body.get("total", len(rows))):
+            return rows
+
+
+def parse_since(value: str) -> datetime:
+    """``YYYY-MM-DD`` (local midnight) or an ISO timestamp, as an aware datetime."""
+    text = value.strip()
+    try:
+        parsed = (
+            datetime.combine(date.fromisoformat(text), datetime.min.time())
+            if len(text) == 10
+            else datetime.fromisoformat(text.replace("Z", "+00:00"))
+        )
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"'{value}' is not a date; use YYYY-MM-DD or an ISO timestamp."
+        ) from exc
+    return parsed if parsed.tzinfo else parsed.astimezone()
 
 
 def _scan_sources(
@@ -62,6 +106,144 @@ def _scan_sources(
     return runs
 
 
+def _evaluate_new_jobs(
+    client: httpx.Client, new_jobs: list[dict[str, Any]], use_ollama: bool
+) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Each new job with its evaluation (reusing a stored one), best score first."""
+    scored: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for index, job in enumerate(new_jobs, start=1):
+        if index % 100 == 0:
+            print(f"  evaluated {index}/{len(new_jobs)}", flush=True)
+        existing = _items(client, f"/jobs/{job['id']}/evaluations", limit=1)
+        if existing:
+            evaluation = existing[0]
+        else:
+            r = client.post(f"/jobs/{job['id']}/evaluate", json={"use_ollama": use_ollama})
+            if not r.is_success:
+                continue
+            evaluation = r.json()
+        scored.append((job, evaluation))
+    scored.sort(key=lambda pair: int(pair[1].get("overall_score", 0)), reverse=True)
+    return scored
+
+
+def _score(evaluation: dict[str, Any]) -> int:
+    return int(evaluation.get("overall_score", 0))
+
+
+def _flags(evaluation: dict[str, Any]) -> str:
+    """The first concerns of an evaluation (pay below the floor, unverified skills ...)."""
+    concerns = [str(c) for c in (evaluation.get("concerns") or []) if c]
+    text = " ".join(concerns[:2])
+    return text if len(text) <= _FLAG_WIDTH else text[: _FLAG_WIDTH - 1].rstrip() + "…"
+
+
+def _print_text_digest(
+    scored: list[tuple[dict[str, Any], dict[str, Any]]],
+    companies: dict[str, str],
+    top: int,
+) -> None:
+    eligible = [p for p in scored if p[1].get("eligibility_status") != "INELIGIBLE"]
+    print("-" * 60)
+    print(f"Top {min(top, len(eligible))} of {len(eligible)} eligible jobs:")
+    for job, evaluation in eligible[:top]:
+        company = companies.get(job.get("company_id"), "")
+        print(
+            f"  [{_score(evaluation):>3}] {evaluation.get('eligibility_status', '?'):<10} "
+            f"{job.get('title', '?')} @ {company or '?'}"
+        )
+        if job.get("canonical_url"):
+            print(f"         {job['canonical_url']}")
+
+
+def _notes_links(notes_dir: str, company_names: set[str]) -> dict[str, str]:
+    """Company -> file URI of its notes folder, for folders whose name matches the company."""
+    root = Path(notes_dir) if notes_dir else None
+    if root is None or not root.is_dir():
+        return {}
+    folders = [p for p in root.iterdir() if p.is_dir()]
+    links: dict[str, str] = {}
+    for company in company_names:
+        wanted = "".join(ch for ch in company.lower() if ch.isalnum())
+        for folder in folders:
+            name = "".join(ch for ch in folder.name.lower() if ch.isalnum())
+            if name and wanted and (name == wanted or name in wanted or wanted in name):
+                links[company] = folder.resolve().as_uri()
+                break
+    return links
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "/").replace("\n", " ").strip()
+
+
+def render_markdown_digest(
+    *,
+    scored: list[tuple[dict[str, Any], dict[str, Any]]],
+    companies: dict[str, str],
+    runs: list[dict[str, Any]],
+    since: datetime | None,
+    top: int,
+    notes_dir: str = "",
+    today: date | None = None,
+) -> str:
+    """The digest as a markdown document (what ``--format markdown`` writes)."""
+    today = today or date.today()
+    eligible = [p for p in scored if p[1].get("eligibility_status") == "ELIGIBLE"]
+    uncertain = [
+        p for p in scored if p[1].get("eligibility_status") not in {"ELIGIBLE", "INELIGIBLE"}
+    ]
+    ineligible = [p for p in scored if p[1].get("eligibility_status") == "INELIGIBLE"]
+    failed = [r for r in runs if r.get("status") == "FAILED"]
+    when = f"since {since.astimezone():%Y-%m-%d %H:%M}" if since else "all active jobs"
+
+    def company_of(job: dict[str, Any]) -> str:
+        return companies.get(job.get("company_id"), "") or "?"
+
+    def table(pairs: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[str]:
+        lines = ["| Score | Role | Company | Location | Flags |", "|---:|---|---|---|---|"]
+        for job, evaluation in pairs:
+            title = _cell(job.get("title", "?"))
+            url = job.get("canonical_url") or job.get("application_url")
+            role = f"[{title}]({url})" if url else title
+            lines.append(
+                f"| {_score(evaluation)} | {role} | {_cell(company_of(job))} | "
+                f"{_cell(job.get('location') or '')} | {_cell(_flags(evaluation))} |"
+            )
+        return lines
+
+    out = [
+        f"# HydraJob digest, {today:%Y-%m-%d}",
+        "",
+        f"New jobs {when}: **{len(scored)}** "
+        f"({len(eligible)} eligible, {len(uncertain)} to check, {len(ineligible)} ineligible). "
+        f"Sources scanned: {len(runs)}, failed: {len(failed)}.",
+        "",
+    ]
+    if eligible:
+        out += [f"## Worth a look ({min(top, len(eligible))} of {len(eligible)})", ""]
+        out += table(eligible[:top]) + [""]
+    if uncertain:
+        out += [f"## Needs checking ({min(top, len(uncertain))} of {len(uncertain)})", ""]
+        out += table(uncertain[:top]) + [""]
+    if not eligible and not uncertain:
+        out += ["Nothing new that fits.", ""]
+
+    shown = {company_of(j) for j, _ in eligible[:top] + uncertain[:top]}
+    links = _notes_links(notes_dir, shown)
+    if links:
+        out += ["## Company notes", ""]
+        out += [f"- [{name}]({uri})" for name, uri in sorted(links.items())]
+        out.append("")
+    if failed:
+        out += ["## Sources that failed", ""]
+        for run in failed:
+            error = (run.get("errors") or ["unknown error"])[0]
+            out.append(f"- {run.get('label') or run.get('source_id')}: {_cell(str(error))}")
+        out.append("")
+    return "\n".join(out)
+
+
 def refresh(
     api: str,
     *,
@@ -69,12 +251,29 @@ def refresh(
     top: int,
     timeout: float,
     scan_timeout: float = 1200.0,
+    since: datetime | None = None,
+    all_jobs: bool = False,
+    output_format: str = "text",
+    out: str | None = None,
+    notes_dir: str = "",
 ) -> int:
+    look_back = all_jobs or since is not None
     with _client(api, timeout) as client:
         print("HydraJob refresh")
         print("-" * 60)
 
-        companies = {c["id"]: c.get("name", "") for c in _items(client, "/companies")}
+        if all_jobs:
+            cutoff = None
+        elif since is not None:
+            cutoff = since
+        else:
+            last = client.get("/profile").json().get("last_refresh_at")
+            cutoff = parse_since(last) if last else None
+        print(
+            f"New jobs: {'all active jobs' if cutoff is None else f'since {cutoff:%Y-%m-%d %H:%M}'}"
+        )
+
+        companies = {c["id"]: c.get("name", "") for c in _all_items(client, "/companies")}
         runs = _scan_sources(client, companies, scan_timeout)
         failed = [r for r in runs if r.get("status") == "FAILED"]
         print(
@@ -95,33 +294,39 @@ def refresh(
             else:
                 print(f"Search '{search.get('name')}': failed (HTTP {r.status_code})")
 
-        new_jobs = _items(client, "/discovery/new-jobs")
-        scored: list[tuple[int, str, dict[str, Any]]] = []
-        for job in new_jobs:
-            existing = _items(client, f"/jobs/{job['id']}/evaluations", limit=1)
-            if existing:
-                ev = existing[0]
-            else:
-                r = client.post(f"/jobs/{job['id']}/evaluate", json={"use_ollama": use_ollama})
-                if not r.is_success:
-                    continue
-                ev = r.json()
-            scored.append((int(ev.get("overall_score", 0)), ev.get("eligibility_status", "?"), job))
+        params: dict[str, Any] = (
+            {"all": "true"} if cutoff is None else {"since": cutoff.isoformat()}
+        )
+        new_jobs = _all_items(client, "/discovery/new-jobs", **params)
+        print(f"New jobs to evaluate: {len(new_jobs)}")
+        scored = _evaluate_new_jobs(client, new_jobs, use_ollama)
 
-        scored.sort(key=lambda t: t[0], reverse=True)
-        eligible = [t for t in scored if t[1] != "INELIGIBLE"]
-        print("-" * 60)
-        print(f"Top {min(top, len(eligible))} of {len(eligible)} eligible jobs:")
-        for score, elig, job in eligible[:top]:
-            company = companies.get(job.get("company_id"), "")
-            print(f"  [{score:>3}] {elig:<10} {job.get('title', '?')} @ {company or '?'}")
-            if job.get("canonical_url"):
-                print(f"         {job['canonical_url']}")
+        if output_format == "markdown":
+            text = render_markdown_digest(
+                scored=scored,
+                companies=companies,
+                runs=runs,
+                since=cutoff,
+                top=top,
+                notes_dir=notes_dir,
+            )
+            target = Path(out) if out else Path("digests") / f"{date.today():%Y-%m-%d}.md"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            print(f"Digest written to {target}")
+        else:
+            _print_text_digest(scored, companies, top)
         if failed:
             print("-" * 60)
             print("Failed sources (see dashboard > System Health):")
             for r in failed:
                 print(f"  {r.get('source_id')}: {(r.get('errors') or ['unknown'])[0]}")
+
+        # A run where every source failed learned nothing, so it must not move the cut-off.
+        if not look_back and not (runs and len(failed) == len(runs)):
+            client.post(
+                "/discovery/mark-refreshed", json={"since": cutoff.isoformat() if cutoff else None}
+            )
     return 0
 
 
@@ -139,6 +344,26 @@ def main(argv: list[str] | None = None) -> int:
         default=1200.0,
         help="Seconds allowed for scanning one source (big boards take minutes)",
     )
+    window = p.add_mutually_exclusive_group()
+    window.add_argument(
+        "--since",
+        type=parse_since,
+        help="Report jobs first seen after this date (YYYY-MM-DD or ISO); a look-back",
+    )
+    window.add_argument(
+        "--all", dest="all_jobs", action="store_true", help="Report every active job; a look-back"
+    )
+    p.add_argument("--format", dest="output_format", choices=["text", "markdown"], default="text")
+    p.add_argument(
+        "--out",
+        help="Markdown file to write (default digests/YYYY-MM-DD.md with --format markdown)",
+    )
+    p.add_argument(
+        "--notes-dir",
+        default=DEFAULT_NOTES_DIR,
+        help="Folder of per-company notes to link from the markdown digest "
+        "(also HYDRAJOB_NOTES_DIR)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -148,6 +373,11 @@ def main(argv: list[str] | None = None) -> int:
             top=args.top,
             timeout=args.timeout,
             scan_timeout=args.scan_timeout,
+            since=args.since,
+            all_jobs=args.all_jobs,
+            output_format=args.output_format,
+            out=args.out,
+            notes_dir=args.notes_dir,
         )
     except httpx.HTTPError as exc:
         print(

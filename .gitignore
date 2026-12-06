@@ -241,3 +241,7 @@ breakdown.md
 # Local-only folders
 to_delete/
 supporting_codes/*
+
+# Generated digests and database backups (personal data)
+digests/
+backups/
