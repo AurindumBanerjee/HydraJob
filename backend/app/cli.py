@@ -36,19 +36,52 @@ def _items(client: httpx.Client, path: str, **params: Any) -> list[dict[str, Any
     return list(resp.json().get("items", []))
 
 
-def refresh(api: str, *, use_ollama: bool, top: int, timeout: float) -> int:
+def _scan_sources(
+    client: httpx.Client, companies: dict[str, str], scan_timeout: float
+) -> list[dict[str, Any]]:
+    """Scan each active source in its own request; one slow or failing site cannot sink the rest."""
+    sources = [
+        s for s in _items(client, "/sources") if s.get("is_active") and not s.get("is_archived")
+    ]
+    runs: list[dict[str, Any]] = []
+    for index, source in enumerate(sources, start=1):
+        label = companies.get(source.get("company_id", ""), "") or source.get("source_name", "?")
+        print(f"  [{index}/{len(sources)}] {label} ...", end=" ", flush=True)
+        try:
+            response = client.post(f"/discovery/scan-source/{source['id']}", timeout=scan_timeout)
+            response.raise_for_status()
+            result = (response.json().get("runs") or [{}])[0]
+        except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:
+            result = {"status": "FAILED", "errors": [f"{type(exc).__name__}: {exc}"]}
+        result = {**result, "source_id": source["id"], "label": label}
+        runs.append(result)
+        if result.get("status") == "FAILED":
+            print("FAILED")
+        else:
+            print(f"{result.get('jobs_discovered', 0)} jobs, {result.get('jobs_new', 0)} new")
+    return runs
+
+
+def refresh(
+    api: str,
+    *,
+    use_ollama: bool,
+    top: int,
+    timeout: float,
+    scan_timeout: float = 1200.0,
+) -> int:
     with _client(api, timeout) as client:
         print("HydraJob refresh")
         print("-" * 60)
 
-        scan = client.post("/discovery/scan-all")
-        scan.raise_for_status()
-        s = scan.json()
-        runs = s.get("runs", [])
+        companies = {c["id"]: c.get("name", "") for c in _items(client, "/companies")}
+        runs = _scan_sources(client, companies, scan_timeout)
         failed = [r for r in runs if r.get("status") == "FAILED"]
         print(
-            f"Sources scanned: {len(runs)}  |  discovered: {s.get('total_discovered', 0)}"
-            f"  new: {s.get('total_new', 0)}  updated: {s.get('total_updated', 0)}"
+            f"Sources scanned: {len(runs)}"
+            f"  |  discovered: {sum(r.get('jobs_discovered', 0) for r in runs)}"
+            f"  new: {sum(r.get('jobs_new', 0) for r in runs)}"
+            f"  updated: {sum(r.get('jobs_updated', 0) for r in runs)}"
             f"  failed: {len(failed)}"
         )
         if not runs:
@@ -62,7 +95,6 @@ def refresh(api: str, *, use_ollama: bool, top: int, timeout: float) -> int:
             else:
                 print(f"Search '{search.get('name')}': failed (HTTP {r.status_code})")
 
-        companies = {c["id"]: c.get("name", "") for c in _items(client, "/companies")}
         new_jobs = _items(client, "/discovery/new-jobs")
         scored: list[tuple[int, str, dict[str, Any]]] = []
         for job in new_jobs:
@@ -100,11 +132,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--api", default=DEFAULT_API)
     p.add_argument("--use-ollama", action="store_true", help="Use the local LLM when scoring")
     p.add_argument("--top", type=int, default=15)
-    p.add_argument("--timeout", type=float, default=300.0)
+    p.add_argument("--timeout", type=float, default=300.0, help="Seconds for ordinary API calls")
+    p.add_argument(
+        "--scan-timeout",
+        type=float,
+        default=1200.0,
+        help="Seconds allowed for scanning one source (big boards take minutes)",
+    )
     args = parser.parse_args(argv)
 
     try:
-        return refresh(args.api, use_ollama=args.use_ollama, top=args.top, timeout=args.timeout)
+        return refresh(
+            args.api,
+            use_ollama=args.use_ollama,
+            top=args.top,
+            timeout=args.timeout,
+            scan_timeout=args.scan_timeout,
+        )
     except httpx.HTTPError as exc:
         print(
             f"Refresh failed: {exc}. Is the stack running (docker compose up -d)?",

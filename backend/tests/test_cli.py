@@ -31,12 +31,8 @@ class FakeApi:
     """Tiny in-memory stand-in for the HydraJob API that records every request."""
 
     def __init__(self) -> None:
-        self.scan_all: dict = {
-            "runs": [],
-            "total_discovered": 0,
-            "total_new": 0,
-            "total_updated": 0,
-        }
+        self.sources: list[dict] = []
+        self.scan_results: dict[str, dict | int] = {}  # source id -> run dict or HTTP status
         self.searches: list[dict] = []
         self.companies: list[dict] = [{"id": "c1", "name": "Acme"}]
         self.new_jobs: list[dict] = []
@@ -48,8 +44,13 @@ class FakeApi:
         method, path = request.method, request.url.path.removeprefix("/api/v1")
         self.calls.append((method, path))
 
-        if method == "POST" and path == "/discovery/scan-all":
-            return httpx.Response(200, json=self.scan_all)
+        if method == "GET" and path == "/sources":
+            return httpx.Response(200, json=_page(self.sources))
+        if method == "POST" and path.startswith("/discovery/scan-source/"):
+            result = self.scan_results.get(path.rsplit("/", 1)[1], {"status": "COMPLETED"})
+            if isinstance(result, int):
+                return httpx.Response(result, json={"detail": "upstream error"})
+            return httpx.Response(200, json={"runs": [result]})
         if method == "GET" and path == "/searches":
             return httpx.Response(200, json=_page(self.searches))
         if method == "POST" and path.startswith("/discovery/run-search/"):
@@ -101,14 +102,13 @@ def test_refresh_without_active_sources_prints_friendly_message(
 def test_refresh_reports_failed_source_and_still_succeeds(
     api: FakeApi, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    api.scan_all = {
-        "runs": [
-            {"source_id": "s-ok", "status": "COMPLETED", "errors": []},
-            {"source_id": "s-bad", "status": "FAILED", "errors": ["HTTP 503 from careers page"]},
-        ],
-        "total_discovered": 4,
-        "total_new": 3,
-        "total_updated": 1,
+    api.sources = [
+        {"id": "s-ok", "company_id": "c1", "is_active": True},
+        {"id": "s-bad", "company_id": "c1", "is_active": True},
+    ]
+    api.scan_results = {
+        "s-ok": {"status": "COMPLETED", "jobs_discovered": 4, "jobs_new": 3, "jobs_updated": 1},
+        "s-bad": {"status": "FAILED", "errors": ["HTTP 503 from careers page"]},
     }
 
     code = cli.main(["refresh"])
@@ -117,9 +117,51 @@ def test_refresh_reports_failed_source_and_still_succeeds(
     assert code == 0
     assert "Sources scanned: 2" in out
     assert "failed: 1" in out
+    assert "discovered: 4  new: 3  updated: 1" in out
     assert "Failed sources" in out
     assert "s-bad: HTTP 503 from careers page" in out
     assert "s-ok:" not in out
+
+
+def test_refresh_scans_each_source_separately_and_shows_progress(
+    api: FakeApi, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api.sources = [
+        {"id": "a", "company_id": "c1", "is_active": True},
+        {"id": "b", "company_id": "c2", "is_active": True},
+        {"id": "off", "company_id": "c1", "is_active": False},
+        {"id": "gone", "company_id": "c1", "is_active": True, "is_archived": True},
+    ]
+    api.companies = [{"id": "c1", "name": "Acme"}, {"id": "c2", "name": "Globex"}]
+    api.scan_results = {"a": {"status": "COMPLETED", "jobs_discovered": 7, "jobs_new": 7}}
+
+    cli.main(["refresh"])
+
+    out = capsys.readouterr().out
+    scans = [c for c in api.calls if c[1].startswith("/discovery/scan-source/")]
+    assert scans == [("POST", "/discovery/scan-source/a"), ("POST", "/discovery/scan-source/b")]
+    assert "[1/2] Acme ... 7 jobs, 7 new" in out
+    assert "[2/2] Globex ..." in out
+
+
+def test_a_source_that_errors_or_times_out_does_not_stop_the_refresh(
+    api: FakeApi, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api.sources = [
+        {"id": "boom", "company_id": "c1", "is_active": True},
+        {"id": "fine", "company_id": "c1", "is_active": True},
+    ]
+    api.scan_results = {
+        "boom": 500,
+        "fine": {"status": "COMPLETED", "jobs_discovered": 2, "jobs_new": 2},
+    }
+
+    code = cli.main(["refresh"])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "Sources scanned: 2" in out and "failed: 1" in out
+    assert "boom: HTTPStatusError" in out
 
 
 def test_refresh_does_not_reevaluate_already_evaluated_jobs(
