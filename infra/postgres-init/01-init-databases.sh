@@ -1,13 +1,11 @@
 #!/bin/sh
 # Initializes additional PostgreSQL databases required by HydraJob:
 # - Separate test database (POSTGRES_TEST_DB, default: hydrajob_test)
-# - Separate n8n persistence database (N8N_DB_NAME, default: n8n)
 # Mounted read-only at /docker-entrypoint-initdb.d/01-init-databases.sh
 
 set -eu
 
 TEST_DB="${POSTGRES_TEST_DB:-hydrajob_test}"
-N8N_DB="${N8N_DB_NAME:-n8n}"
 APP_USER="${POSTGRES_USER:-hydrajob}"
 
 create_db_if_missing() {
@@ -30,4 +28,3 @@ create_db_if_missing() {
 }
 
 create_db_if_missing "$TEST_DB"
-create_db_if_missing "$N8N_DB"
