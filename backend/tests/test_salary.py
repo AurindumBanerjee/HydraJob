@@ -91,3 +91,32 @@ def test_no_floor_means_no_check() -> None:
 
 def test_us_dollar_range_clears_an_indian_floor() -> None:
     assert _assess(description="Pay range $100,000 - $130,000").status == "MEETS_FLOOR"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Annual learning & development stipend ($1,500 USD equivalent per year) and more.",
+        "Loan offerings ranging from ₹50,000 to ₹5 Lakh enable instant personal loans.",
+        "Targeting customers 1,000 to 5,000 employees in size, you will assist.",
+        "Sign-on bonus of $20,000 for the right candidate.",
+        "We raised $150 million to build the product.",
+        "Join 5,000 teams on a $2 billion platform.",
+    ],
+)
+def test_perks_and_marketing_amounts_are_not_pay(text: str) -> None:
+    assert find_salary(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "low", "high"),
+    [
+        ("India Annual Pay Range ₹1,090,000—₹1,340,000 INR", 10.9, 13.4),
+        ("The base salary range for this role is $150,000 - $200,000 USD.", 127.5, 170.0),
+        ("Compensation: 18-24 LPA depending on experience", 18.0, 24.0),
+    ],
+)
+def test_real_pay_statements_still_count(text: str, low: float, high: float) -> None:
+    figure = find_salary(text)
+    assert figure is not None
+    assert (figure.low_lpa, figure.high_lpa) == (low, high)

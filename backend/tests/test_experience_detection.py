@@ -82,3 +82,28 @@ def test_entry_titles_are_not_senior(title: str) -> None:
 def test_stated_years_beat_the_title_guess() -> None:
     result = _check("Senior Engineer", "0-1 years of experience.")
     assert result.status == "PASS"
+
+
+def _auth(location: str, description: str, explicit: str | None = None):
+    from app.services.matching.eligibility import _check_work_authorization
+
+    profile = ProfileSnapshot(name="T", work_authorizations=["India"])
+    job = JobRequirementsSnapshot(
+        job_id="j",
+        title="Engineer",
+        location=location,
+        description=description,
+        work_authorization_requirement=explicit,
+    )
+    return _check_work_authorization(profile, job, description)
+
+
+def test_no_sponsorship_boilerplate_only_blocks_roles_outside_india() -> None:
+    boilerplate = "We are unable to sponsor visas for this role."
+    assert _auth("London, UK", boilerplate).status == "FAIL"
+    assert _auth("Bengaluru, India", boilerplate).status == "NOT_SPECIFIED"
+
+
+def test_an_explicit_citizenship_requirement_blocks_even_in_india() -> None:
+    result = _auth("Bengaluru, India", "", explicit="Must be a US Citizen")
+    assert result.status == "FAIL"

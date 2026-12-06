@@ -14,29 +14,63 @@ from typing import Literal
 PayStatus = Literal["BELOW_FLOOR", "MEETS_FLOOR", "UNKNOWN", "NOT_APPLICABLE"]
 
 # Approximate INR per unit; used only for floor comparison.
-INR_PER_UNIT = {"INR": 1.0, "USD": 85.0, "EUR": 92.0, "GBP": 108.0, "SGD": 63.0, "AUD": 55.0,
-                "CAD": 62.0, "HKD": 11.0}
-_SYMBOLS = {"₹": "INR", "rs": "INR", "inr": "INR", "$": "USD", "usd": "USD", "us$": "USD",
-            "£": "GBP", "gbp": "GBP", "€": "EUR", "eur": "EUR", "sgd": "SGD", "aud": "AUD",
-            "cad": "CAD", "hkd": "HKD"}
+INR_PER_UNIT = {
+    "INR": 1.0,
+    "USD": 85.0,
+    "EUR": 92.0,
+    "GBP": 108.0,
+    "SGD": 63.0,
+    "AUD": 55.0,
+    "CAD": 62.0,
+    "HKD": 11.0,
+}
+_SYMBOLS = {
+    "₹": "INR",
+    "rs": "INR",
+    "inr": "INR",
+    "$": "USD",
+    "usd": "USD",
+    "us$": "USD",
+    "£": "GBP",
+    "gbp": "GBP",
+    "€": "EUR",
+    "eur": "EUR",
+    "sgd": "SGD",
+    "aud": "AUD",
+    "cad": "CAD",
+    "hkd": "HKD",
+}
 
 _NUM = r"\d[\d,]*(?:\.\d+)?"
 _RANGE_SEP = r"\s*(?:-|–|—|to)\s*"
 _LPA_RE = re.compile(
-    rf"(?:(?:₹|rs\.?|inr)\s*)?({_NUM})(?:{_RANGE_SEP}({_NUM}))?\s*"
+    rf"(?:(?:₹|(?<![a-z])rs\.?|(?<![a-z])inr)\s*)?({_NUM})(?:{_RANGE_SEP}({_NUM}))?\s*"
     r"(?:lpa\b|l\.p\.a|lakhs?\b|lacs?\b)",
     re.IGNORECASE,
 )
 _CRORE_RE = re.compile(
-    rf"(?:(?:₹|rs\.?|inr)\s*)?({_NUM})(?:{_RANGE_SEP}({_NUM}))?\s*(?:crores?\b|cr\b)",
+    rf"(?:(?:₹|(?<![a-z])rs\.?|(?<![a-z])inr)\s*)?({_NUM})(?:{_RANGE_SEP}({_NUM}))?\s*"
+    r"(?:crores?\b|cr\b)",
     re.IGNORECASE,
 )
+# Currency words need a non-letter before them ("customers 1,000" must not read as "rs 1,000").
+_CUR = (
+    r"₹|(?<![a-z])rs\.?|(?<![a-z])inr|us\$|\$|(?<![a-z])usd|£|(?<![a-z])gbp|€|(?<![a-z])eur"
+    r"|(?<![a-z])sgd|(?<![a-z])aud|(?<![a-z])cad|(?<![a-z])hkd"
+)
 _MONEY_RE = re.compile(
-    rf"(₹|rs\.?|inr|us\$|\$|usd|£|gbp|€|eur|sgd|aud|cad|hkd)\s*({_NUM})\s*(k\b)?"
-    rf"(?:{_RANGE_SEP}(?:₹|rs\.?|inr|us\$|\$|usd|£|gbp|€|eur|sgd|aud|cad|hkd)?\s*({_NUM})\s*(k\b)?)?"
+    rf"({_CUR})\s*({_NUM})\s*(k\b)?"
+    rf"(?:{_RANGE_SEP}(?:{_CUR})?\s*({_NUM})\s*(k\b)?)?"
     r"(?P<tail>[^.\n]{0,40})",
     re.IGNORECASE,
 )
+# Amounts introduced like this are perks or marketing, not the job's pay.
+_NOT_PAY_BEFORE_RE = re.compile(
+    r"stipend|allowance|reimburs|loan|wellness|budget|bonus|relocation|referral|discount|gift"
+    r"|voucher|insurance|coverage|matching|credit|grant|donat|fund|raised|valuation|revenue",
+    re.IGNORECASE,
+)
+_BIG_AMOUNT_RE = re.compile(r"^\s*(?:million|billion|trillion|mn|bn)", re.IGNORECASE)
 _MONTHLY_RE = re.compile(r"per\s+month|/\s*month|monthly|a\s+month", re.IGNORECASE)
 _HOURLY_RE = re.compile(r"per\s+hour|/\s*h(?:ou)?r|hourly", re.IGNORECASE)
 _INTERN_RE = re.compile(r"\b(?:intern(?:ship)?s?|apprentice|trainee|stipend)\b", re.IGNORECASE)
@@ -69,6 +103,12 @@ def _lpa(amount_inr: float) -> float:
     return round(amount_inr / 100_000, 2)
 
 
+def _is_pay(text: str, match: re.Match[str]) -> bool:
+    """Is this figure plausibly the role's pay, going by the words just before it?"""
+    before = text[max(0, match.start() - 60) : match.start()]
+    return not _NOT_PAY_BEFORE_RE.search(before)
+
+
 def find_salary(text: str | None, currency_hint: str | None = None) -> SalaryFigure | None:
     """First clearly-labelled pay figure in ``text``, preferring rupee amounts."""
     if not text:
@@ -78,12 +118,14 @@ def find_salary(text: str | None, currency_hint: str | None = None) -> SalaryFig
     for match in _LPA_RE.finditer(text):
         low = _to_float(match.group(1))
         high = _to_float(match.group(2)) if match.group(2) else low
-        if 0 < low <= 500:  # 500 LPA is an obvious ceiling for a mis-parse
+        if 0 < low <= 500 and _is_pay(text, match):  # 500 LPA is an obvious mis-parse
             candidates.append(
                 SalaryFigure(min(low, high), max(low, high), "INR", match.group(0).strip())
             )
 
     for match in _CRORE_RE.finditer(text):
+        if not _is_pay(text, match):
+            continue
         low = _to_float(match.group(1))
         high = _to_float(match.group(2)) if match.group(2) else low
         candidates.append(
@@ -93,15 +135,13 @@ def find_salary(text: str | None, currency_hint: str | None = None) -> SalaryFig
     for match in _MONEY_RE.finditer(text):
         symbol = match.group(1).lower().rstrip(".")
         currency = _SYMBOLS.get(symbol)
-        if currency is None:
+        if currency is None or not _is_pay(text, match):
             continue
         first = _to_float(match.group(2)) * (1000 if match.group(3) else 1)
         second_raw = match.group(4)
-        second = (
-            _to_float(second_raw) * (1000 if match.group(5) else 1) if second_raw else first
-        )
+        second = _to_float(second_raw) * (1000 if match.group(5) else 1) if second_raw else first
         tail = match.group("tail") or ""
-        if _HOURLY_RE.search(tail):
+        if _HOURLY_RE.search(tail) or _BIG_AMOUNT_RE.match(tail):
             continue
         factor = 12 if _MONTHLY_RE.search(tail) else 1
         low, high = min(first, second) * factor, max(first, second) * factor

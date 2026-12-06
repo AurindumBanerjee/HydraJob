@@ -258,8 +258,7 @@ def _check_graduation_year(
             required_value=req_display,
             candidate_value=cand_str,
             reason=(
-                f"Job requires graduation year {sorted(allowed_years)}, "
-                f"candidate is {cand_str}."
+                f"Job requires graduation year {sorted(allowed_years)}, candidate is {cand_str}."
             ),
         )
 
@@ -718,23 +717,29 @@ def _check_work_authorization(
     lowered = combined_text.lower()
     req_explicit = (job.work_authorization_requirement or "").strip()
 
-    us_restricted = any(
-        phrase in lowered
-        for phrase in (
-            "u.s. citizen",
-            "us citizen",
-            "united states citizen",
-            "security clearance",
-            "green card",
-            "permanent resident",
-            "without sponsorship",
-            "no visa sponsorship",
-            "not sponsor",
-            "unable to sponsor",
-            "authorized to work in the u.s",
-            "authorized to work in the united states",
-            "authorized to work in the us",
-        )
+    restriction_phrases = (
+        "u.s. citizen",
+        "us citizen",
+        "united states citizen",
+        "security clearance",
+        "green card",
+        "permanent resident",
+        "without sponsorship",
+        "no visa sponsorship",
+        "not sponsor",
+        "unable to sponsor",
+        "authorized to work in the u.s",
+        "authorized to work in the united states",
+        "authorized to work in the us",
+    )
+    # Boilerplate in the description does not matter for a role based in India; a restriction
+    # written into the job's own authorization field always does.
+    in_india = classify_location(
+        " ".join(part for part in (job.location, job.country) if part),
+        workplace_type=job.workplace_type,
+    ).category in {"PREFERRED_CITY", "INDIA_OTHER", "INDIA_REMOTE"}
+    us_restricted = any(phrase in req_explicit.lower() for phrase in restriction_phrases) or (
+        not in_india and any(phrase in lowered for phrase in restriction_phrases)
     )
     india_auth = any(
         phrase in lowered
@@ -759,7 +764,7 @@ def _check_work_authorization(
         )
 
     req_display = req_explicit or (
-        "US authorization / no sponsorship"
+        "Existing work authorization for the job's country / no sponsorship"
         if us_restricted
         else (
             "India authorization"
@@ -794,7 +799,10 @@ def _check_work_authorization(
                 status="FAIL",
                 required_value=req_display,
                 candidate_value=cand_display,
-                reason="Job restricts to US work authorization/citizenship without sponsorship.",
+                reason=(
+                    "Job requires existing work authorization or citizenship for its country "
+                    "and does not sponsor."
+                ),
             )
         return ConditionCheckResult(
             condition="work_authorization",
@@ -802,8 +810,7 @@ def _check_work_authorization(
             required_value=req_display,
             candidate_value=None,
             reason=(
-                "Job requires US work authorization, "
-                "but candidate authorization status is unknown."
+                "Job requires US work authorization, but candidate authorization status is unknown."
             ),
         )
 
