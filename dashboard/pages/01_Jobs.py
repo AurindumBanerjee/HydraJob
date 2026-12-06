@@ -48,12 +48,13 @@ def main() -> None:
         label="Filters",
         title="Search & Filter Jobs",
     )
-    f1, f2, f3, f4, f5 = st.columns([2, 1, 1, 1, 1])
+    f1, f2, f3, f4, f5, f6 = st.columns([2, 1, 1, 1, 1, 1])
     search_query = f1.text_input("Search title or keyword", key="jobs_search")
     status_filter = f2.selectbox("Status", options=JOB_STATUSES, key="jobs_status")
     emp_filter = f3.selectbox("Employment Type", options=EMPLOYMENT_TYPES, key="jobs_emp")
     work_filter = f4.selectbox("Workplace", options=WORKPLACE_TYPES, key="jobs_work")
     include_archived = f5.checkbox("Include archived", value=False, key="jobs_archived")
+    new_only = f6.checkbox("New since last refresh", value=False, key="jobs_new_only")
 
     with build_api_client_from_env() as client:
         companies_res = client.list_companies(limit=200)
@@ -64,6 +65,7 @@ def main() -> None:
             employment_type=emp_filter or None,
             workplace_type=work_filter or None,
             include_archived=include_archived,
+            new_only=new_only,
             limit=20,
             offset=0,
         )
@@ -86,6 +88,7 @@ def main() -> None:
                 employment_type=emp_filter or None,
                 workplace_type=work_filter or None,
                 include_archived=include_archived,
+                new_only=new_only,
                 limit=limit,
                 offset=offset,
             )
@@ -145,7 +148,7 @@ def main() -> None:
         return
 
     job_options = {
-        f"{j.get('title', 'Untitled')} — {company_map.get(str(j.get('company_id')), 'Company')} ({j.get('status', 'ACTIVE')})": j
+        f"{'NEW · ' if j.get('is_new') else ''}{j.get('title', 'Untitled')} — {company_map.get(str(j.get('company_id')), 'Company')} ({j.get('status', 'ACTIVE')})": j
         for j in jobs
     }
     selected_label = st.selectbox("Select Job to Inspect", options=list(job_options.keys()))

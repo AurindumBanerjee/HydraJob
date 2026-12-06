@@ -53,6 +53,8 @@ class UserProfileResponse(BaseModel):
     experience_years: float | None = None
     min_salary_lpa: float | None = None
     remote_in_india_ok: bool = True
+    last_refresh_at: datetime | None = None
+    previous_refresh_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

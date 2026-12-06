@@ -24,12 +24,17 @@ def list_jobs(
     search: str | None = None,
     location: str | None = None,
     employment_type: str | None = None,
+    new_only: bool = False,
     sort_by: str = "created_at",
     sort_order: str = "desc",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[JobResponse]:
-    """List jobs with filtering, sorting, and pagination."""
+    """List jobs with filtering, sorting, and pagination.
+
+    Each item says whether it is new since the latest refresh digest; ``new_only`` keeps just those.
+    """
+    cutoff = crud.refresh_cutoff(db)
     items, total = crud.list_jobs(
         db,
         company_id=company_id,
@@ -39,13 +44,21 @@ def list_jobs(
         search=search,
         location=location,
         employment_type=employment_type,
+        first_seen_after=cutoff if new_only else None,
         limit=limit,
         offset=offset,
         sort_by=sort_by,
         sort_order=sort_order,
     )
     return PaginatedResponse[JobResponse](
-        items=[JobResponse.model_validate(item) for item in items],
+        items=[
+            JobResponse.model_validate(item).model_copy(
+                update={
+                    "is_new": cutoff is not None and crud.as_utc(item.first_seen_at) > cutoff
+                }
+            )
+            for item in items
+        ],
         total=total,
         limit=limit,
         offset=offset,

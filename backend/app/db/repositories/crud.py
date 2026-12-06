@@ -1,6 +1,7 @@
 """CRUD repository helpers for Phase 1 domain entities."""
 
 import re
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID
@@ -92,6 +93,28 @@ def get_or_seed_profile(db: Session) -> UserProfile:
 
     profile = UserProfile(**DEFAULT_PROFILE)
     db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+
+def as_utc(value: datetime | None) -> datetime | None:
+    """Treat a naive timestamp (SQLite) as UTC so it can be compared with aware ones."""
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+def refresh_cutoff(db: Session) -> datetime | None:
+    """Jobs first seen after this moment count as new in the dashboard (None before any digest)."""
+    return as_utc(get_or_seed_profile(db).previous_refresh_at)
+
+
+def mark_refreshed(db: Session, *, since: datetime | None) -> UserProfile:
+    """Record that a refresh finished now and that it reported jobs first seen after ``since``."""
+    profile = get_or_seed_profile(db)
+    profile.previous_refresh_at = since
+    profile.last_refresh_at = utc_now()
     db.commit()
     db.refresh(profile)
     return profile
@@ -418,6 +441,7 @@ def list_jobs(
     search: str | None = None,
     location: str | None = None,
     employment_type: str | None = None,
+    first_seen_after: datetime | None = None,
     limit: int = 50,
     offset: int = 0,
     sort_by: str = "created_at",
@@ -425,6 +449,8 @@ def list_jobs(
 ) -> tuple[list[Job], int]:
     """List jobs with filtering, sorting, and pagination."""
     stmt = select(Job)
+    if first_seen_after is not None:
+        stmt = stmt.where(Job.first_seen_at > first_seen_after)
     if not include_archived:
         stmt = stmt.where(Job.is_archived.is_(False))
     if company_id is not None:

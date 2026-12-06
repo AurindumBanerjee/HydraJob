@@ -1,8 +1,9 @@
 """User profile and resume ORM models."""
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
@@ -32,6 +33,13 @@ class UserProfile(Base, TimestampMixin):
     experience_years: Mapped[float | None] = mapped_column(Float, nullable=True)
     min_salary_lpa: Mapped[float | None] = mapped_column(Float, nullable=True)
     remote_in_india_ok: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # When the latest refresh finished, and the cut-off that refresh reported "new" jobs from.
+    last_refresh_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    previous_refresh_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class Resume(Base, TimestampMixin):

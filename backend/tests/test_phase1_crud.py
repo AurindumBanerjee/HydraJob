@@ -342,7 +342,7 @@ def test_alembic_phase1_to_8_migration_creates_all_tables(tmp_path: Path) -> Non
     alembic_cfg.set_main_option("sqlalchemy.url", db_url)
 
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_current_head() == "20261206_0003"
+    assert script.get_current_head() == "20261206_0004"
 
     command.upgrade(alembic_cfg, "head")
     engine = create_engine(db_url)

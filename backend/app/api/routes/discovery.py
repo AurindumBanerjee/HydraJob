@@ -1,5 +1,6 @@
 """Discovery scans, search execution, run history, and retry API routes."""
 
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from app.schemas.discovery import (
     SourceContentRequest,
 )
 from app.schemas.job import JobResponse
+from app.schemas.profile import UserProfileResponse
 
 router = APIRouter(tags=["discovery"], dependencies=[Depends(verify_api_key)])
 
@@ -188,15 +190,23 @@ async def retry_discovery_run(
 @router.get("/discovery/new-jobs", response_model=PaginatedResponse[JobResponse])
 def list_newly_discovered_jobs(
     db: Annotated[Session, Depends(get_db)],
+    since: datetime | None = None,
+    all_jobs: Annotated[bool, Query(alias="all")] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PaginatedResponse[JobResponse]:
-    """List recently discovered active jobs ordered by first_seen_at descending."""
-    stmt = (
-        select(Job)
-        .where(Job.is_archived.is_(False), Job.is_active.is_(True))
-        .order_by(Job.first_seen_at.desc())
-    )
+    """List active jobs first seen after ``since``, newest first.
+
+    With no ``since`` the cut-off is the end of the last refresh (everything, if there has not
+    been one); ``all=true`` ignores the cut-off.
+    """
+    cutoff = None
+    if not all_jobs:
+        cutoff = crud.as_utc(since) or crud.as_utc(crud.get_or_seed_profile(db).last_refresh_at)
+    stmt = select(Job).where(Job.is_archived.is_(False), Job.is_active.is_(True))
+    if cutoff is not None:
+        stmt = stmt.where(Job.first_seen_at > cutoff)
+    stmt = stmt.order_by(Job.first_seen_at.desc())
     total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
     items = list(db.scalars(stmt.limit(limit).offset(offset)).all())
     return PaginatedResponse[JobResponse](
@@ -205,6 +215,16 @@ def list_newly_discovered_jobs(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post("/discovery/mark-refreshed", response_model=UserProfileResponse)
+def mark_refreshed(
+    db: Annotated[Session, Depends(get_db)],
+    since: Annotated[datetime | None, Body(embed=True)] = None,
+) -> UserProfileResponse:
+    """Record that a refresh just finished and which cut-off its digest used."""
+    profile = crud.mark_refreshed(db, since=crud.as_utc(since))
+    return UserProfileResponse.model_validate(profile)
 
 
 @router.get("/discovery/failed-sources", response_model=PaginatedResponse[CompanySourceResponse])

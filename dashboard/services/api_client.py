@@ -760,6 +760,7 @@ class HydraJobApiClient:
         employment_type: str | None = None,
         workplace_type: str | None = None,
         include_archived: bool = False,
+        new_only: bool = False,
         limit: int = 50,
         offset: int = 0,
     ) -> ApiResponse:
@@ -774,6 +775,7 @@ class HydraJobApiClient:
                 "employment_type": employment_type,
                 "workplace_type": workplace_type,
                 "include_archived": include_archived,
+                "new_only": new_only or None,
                 "limit": limit,
                 "offset": offset,
             },

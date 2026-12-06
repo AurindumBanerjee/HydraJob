@@ -362,3 +362,18 @@ def test_upload_resume_posts_multipart_with_form_fields() -> None:
     assert isinstance(body, bytes)
     assert b'filename="cv.pdf"' in body and b"%PDF-1.4 data" in body
     assert b'name="is_preferred"' in body and b"true" in body
+
+
+def test_list_jobs_sends_new_only_only_when_asked() -> None:
+    seen: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"items": [], "total": 0, "limit": 20, "offset": 0})
+
+    with HydraJobApiClient(api_key="k", transport=httpx.MockTransport(handler)) as client:
+        client.list_jobs()
+        client.list_jobs(new_only=True)
+
+    assert "new_only" not in seen[0]
+    assert seen[1]["new_only"] == "true"

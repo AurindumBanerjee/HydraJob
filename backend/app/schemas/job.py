@@ -150,5 +150,6 @@ class JobResponse(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     last_changed_at: datetime | None = None
+    is_new: bool = False  # first seen after the cut-off of the latest refresh digest
     created_at: datetime
     updated_at: datetime
