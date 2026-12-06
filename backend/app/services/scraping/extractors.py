@@ -60,18 +60,62 @@ _KNOWN_SKILLS: tuple[tuple[str, str], ...] = (
     ("postgresql", "PostgreSQL"),
     ("postgres", "PostgreSQL"),
     ("git", "Git"),
-    ("spark", "Apache Spark"),
+    ("apache spark", "Apache Spark"),
+    ("pyspark", "Apache Spark"),
     ("numpy", "NumPy"),
     ("pandas", "Pandas"),
     ("tinyml", "TinyML"),
     ("onnx", "ONNX"),
     ("cuda", "CUDA"),
     ("java", "Java"),
-    ("go", "Go"),
     ("rust", "Rust"),
     ("typescript", "TypeScript"),
     ("javascript", "JavaScript"),
-    ("react", "React"),
+    ("bash", "Bash"),
+    ("shell scripting", "Bash"),
+    ("html", "HTML"),
+    ("css", "CSS"),
+    ("redis", "Redis"),
+    ("linux", "Linux"),
+    ("nginx", "nginx"),
+    ("sqlite", "SQLite"),
+    ("mysql", "MySQL"),
+    ("mongodb", "MongoDB"),
+    ("kafka", "Kafka"),
+    ("airflow", "Airflow"),
+    ("node.js", "Node.js"),
+    ("nodejs", "Node.js"),
+    ("next.js", "Next.js"),
+    ("express.js", "Express.js"),
+    ("websockets", "WebSockets"),
+    ("websocket", "WebSockets"),
+    ("rest apis", "REST APIs"),
+    ("rest api", "REST APIs"),
+    ("restful", "REST APIs"),
+    ("microservices", "Microservices"),
+    ("vllm", "vLLM"),
+    ("semantic search", "Semantic Search"),
+    ("ci/cd", "CI/CD"),
+    ("github actions", "CI/CD"),
+    ("googletest", "GoogleTest"),
+    ("gtest", "GoogleTest"),
+    ("gcp", "GCP"),
+    ("google cloud", "GCP"),
+    ("azure", "Azure"),
+    ("scala", "Scala"),
+    ("hadoop", "Hadoop"),
+    ("data structures", "Data Structures"),
+    ("algorithms", "Algorithms"),
+    ("distributed systems", "Distributed Systems"),
+)
+
+# Skills whose names are also ordinary English words or single letters are matched
+# case-sensitively and only in a technical context, so "go beyond" or "react to change"
+# never counts as Go or React.
+_CONTEXTUAL_SKILLS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bGolang\b|[,/(]\s*Go(?=\s*[,/)]|\s+and\b|\s+or\b|\s*$)"), "Go"),
+    (re.compile(r"\bReact(?:\.js|JS)?\b(?!\s+(?:to|quickly|fast|well)\b)"), "React"),
+    (re.compile(r"(?<![A-Za-z0-9+#.\-])C(?=/C\+\+|\s+programming|\s+language|\s*,\s*C\+\+)"), "C"),
 )
 
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -594,6 +638,10 @@ def extract_skills_from_text(text: str) -> list[str]:
         else:
             matched = bool(re.search(rf"\b{re.escape(needle)}\b", lowered))
         if matched and label.lower() not in seen:
+            seen.add(label.lower())
+            found.append(label)
+    for pattern, label in _CONTEXTUAL_SKILLS:
+        if label.lower() not in seen and pattern.search(text):
             seen.add(label.lower())
             found.append(label)
     return found
