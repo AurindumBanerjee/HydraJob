@@ -83,13 +83,13 @@ def _resolve(spec: str, item: dict[str, Any]) -> list[str]:
 class JsonApiProfile:
     """How to request and read one site's job API."""
 
-    request_url: str  # may contain {limit} and {offset}
+    request_url: str  # may contain {limit}, {offset} and {page} (1-based)
     fields: dict[str, tuple[str, ...]]
     items_path: str = ""  # dotted path to the job list ("" = the payload itself)
     total_path: str | None = None
     page_size: int | None = None  # None = a single request, no paging
     method: str = "GET"
-    body: dict[str, Any] | None = None  # "$limit" / "$offset" values are filled per page
+    body: dict[str, Any] | None = None  # "$limit" / "$offset" / "$page" / "$page0" are filled
     max_pages: int = 30
     value_maps: dict[str, dict[str, str]] = field(default_factory=dict)
     prepare: Any = None  # optional callable(item) -> item, run before field mapping
@@ -146,6 +146,19 @@ def _items_of(profile: JsonApiProfile, payload: Any) -> list[dict[str, Any]]:
     return [entry for entry in items if isinstance(entry, dict)]
 
 
+def _page_number(limit: int, offset: int) -> int:
+    """1-based page for an offset; sites that page by number use ``{page}`` / ``$page``."""
+    return offset // limit + 1 if limit else 1
+
+
+def _fill_url(url: str, limit: int, offset: int) -> str:
+    return (
+        url.replace("{limit}", str(limit))
+        .replace("{offset}", str(offset))
+        .replace("{page}", str(_page_number(limit, offset)))
+    )
+
+
 def _fill_body(body: Any, limit: int, offset: int) -> Any:
     if isinstance(body, dict):
         return {key: _fill_body(entry, limit, offset) for key, entry in body.items()}
@@ -153,6 +166,10 @@ def _fill_body(body: Any, limit: int, offset: int) -> Any:
         return limit
     if body == "$offset":
         return offset
+    if body == "$page":
+        return _page_number(limit, offset)
+    if body == "$page0":
+        return _page_number(limit, offset) - 1
     return body
 
 
@@ -179,9 +196,7 @@ class _ProfileAdapter(JobSourceAdapter):
         if profile is None:
             return super().build_listing_url(source_url, page=page, config=config)
         limit = profile.page_size or 0
-        return profile.request_url.replace("{limit}", str(limit)).replace(
-            "{offset}", str(limit * (page - 1))
-        )
+        return _fill_url(profile.request_url, limit, limit * (page - 1))
 
     def parse_listings(
         self,
@@ -235,9 +250,7 @@ class _ProfileAdapter(JobSourceAdapter):
 
         for _ in range(page_cap):
             response = await fetch(
-                profile.request_url.replace("{limit}", str(limit)).replace(
-                    "{offset}", str(offset)
-                ),
+                _fill_url(profile.request_url, limit, offset),
                 timeout=self.listing_timeout,
                 max_bytes=self.listing_max_bytes,
                 method=profile.method,
@@ -345,6 +358,217 @@ JSON_API_PROFILES: dict[str, JsonApiProfile] = {
         items_path="items",
     ),
 }
+
+
+# --- Feeds found by the 2026-12-07 onboarding research (each checked live, see the notes in
+# config/company_sources.yaml). Built from three shapes plus a few one-offs. -------------------
+
+
+def _oracle_hcm(
+    host: str, site: str, finder_extra: str, expand: str = "requisitionList"
+) -> JsonApiProfile:
+    """Oracle HCM "Candidate Experience" sites: the public REST list the careers page calls."""
+    return JsonApiProfile(
+        request_url=(
+            f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+            f"?onlyData=true&expand={expand}"
+            f"&finder=findReqs;siteNumber={site},{finder_extra}limit={{limit}},offset={{offset}}"
+        ),
+        fields=_fields(
+            id="Id",
+            title="Title",
+            url=f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{{Id}}",
+            location="PrimaryLocation",
+            description="ShortDescriptionStr",
+            posted_at="PostedDate",
+        ),
+        items_path="items.0.requisitionList",
+        total_path="items.0.TotalJobsCount",
+        page_size=25,
+        max_pages=80,
+    )
+
+
+def _eightfold_pcsx(host: str, domain: str, query: str) -> JsonApiProfile:
+    """Eightfold career sites: ``/api/pcsx/search`` (10 per page; the list has no description)."""
+    return JsonApiProfile(
+        request_url=(
+            f"https://{host}/api/pcsx/search?domain={domain}&{query}&start={{offset}}"
+            "&sort_by=relevance"
+        ),
+        fields=_fields(
+            id="id",
+            title="name",
+            url=f"https://{host}{{positionUrl}}",
+            location="locations",
+            department="department",
+        ),
+        items_path="data.positions",
+        total_path="data.count",
+        page_size=10,
+        max_pages=60,
+    )
+
+
+def _goldman_prepare(item: dict[str, Any]) -> dict[str, Any]:
+    places = []
+    for place in item.get("locations") or []:
+        if isinstance(place, dict):
+            bits = [place.get("city"), place.get("state"), place.get("country")]
+            places.append(", ".join(str(b) for b in bits if b))
+    return {**item, "_location": " | ".join(places)}
+
+
+_GOLDMAN_QUERY = (
+    "query GetRoles($searchQueryInput: RoleSearchQueryInput!) { roleSearch(searchQueryInput: "
+    "$searchQueryInput) { totalCount items { roleId jobTitle jobFunction division corporateTitle "
+    "status externalSource { sourceId } locations { primary state country city } } } }"
+)
+
+JSON_API_PROFILES.update(
+    {
+        # Oracle HCM sites. keyword=India searches the posting text; TI is filtered by its India
+        # location id instead (keyword=India returns US jobs there).
+        "fa-ewjt-saasfaprod1.fa.ocs.oraclecloud.com": _oracle_hcm(
+            "fa-ewjt-saasfaprod1.fa.ocs.oraclecloud.com",
+            "CX_2",
+            "locationId=300000000467203,selectedLocationsFacet=300000000467203,",
+        ),
+        "ejgk.fa.em2.oraclecloud.com": _oracle_hcm("ejgk.fa.em2.oraclecloud.com", "CX_3", ""),
+        "eeho.fa.us2.oraclecloud.com": _oracle_hcm(
+            "eeho.fa.us2.oraclecloud.com", "CX_45001", "keyword=India,"
+        ),
+        "edbz.fa.us2.oraclecloud.com": _oracle_hcm(
+            "edbz.fa.us2.oraclecloud.com", "CX", "locationId=300000000361484,"
+        ),
+        "eofe.fa.us2.oraclecloud.com": _oracle_hcm(
+            "eofe.fa.us2.oraclecloud.com",
+            "BNY-Careers",
+            "keyword=India,",
+            expand="requisitionList.secondaryLocations",
+        ),
+        "jpmc.fa.oraclecloud.com": _oracle_hcm(
+            "jpmc.fa.oraclecloud.com",
+            "CX_1001",
+            "keyword=India,",
+            expand="requisitionList.secondaryLocations",
+        ),
+        # Eightfold sites.
+        "careers.qualcomm.com": _eightfold_pcsx(
+            "careers.qualcomm.com", "qualcomm.com", "location=India"
+        ),
+        "apply.careers.microsoft.com": _eightfold_pcsx(
+            "apply.careers.microsoft.com", "microsoft.com", "location=India"
+        ),
+        "morganstanley.eightfold.ai": _eightfold_pcsx(
+            "morganstanley.eightfold.ai", "morganstanley.com", "query=India"
+        ),
+        # HSBC's Eightfold site uses the older apply API.
+        "portal.careers.hsbc.com": JsonApiProfile(
+            request_url=(
+                "https://portal.careers.hsbc.com/api/apply/v2/jobs?domain=hsbc.com"
+                "&location=India&start={offset}&num={limit}"
+            ),
+            fields=_fields(
+                id="id",
+                title="name",
+                url="canonicalPositionUrl",
+                location="location",
+                department="department",
+            ),
+            items_path="positions",
+            total_path="count",
+            page_size=10,
+            max_pages=60,
+        ),
+        # Bank of America's own search servlet (the one its careers page calls).
+        "careers.bankofamerica.com": JsonApiProfile(
+            request_url=(
+                "https://careers.bankofamerica.com/services/jobssearchservlet"
+                "?term=India&start={offset}&rows={limit}&search=jobsByKeyword"
+            ),
+            fields=_fields(
+                id="jobRequisitionId",
+                title="postingTitle",
+                url="https://careers.bankofamerica.com{jcrURL}",
+                location="location",
+                description="jobDescriptionExternal",
+            ),
+            items_path="jobsList",
+            total_path="totalMatches",
+            page_size=10,
+            max_pages=40,
+        ),
+        # AMD (Jibe): pages by number; robots.txt asks for a 5 s crawl delay (the cooldown is 10 s).
+        "careers.amd.com": JsonApiProfile(
+            request_url="https://careers.amd.com/api/jobs?country=India&page={page}&limit={limit}",
+            fields=_fields(
+                id="data.slug",
+                title="data.title",
+                url="data.apply_url",
+                location="data.full_location",
+                description="data.description",
+            ),
+            items_path="jobs",
+            total_path="totalCount",
+            page_size=50,
+            max_pages=20,
+        ),
+        # Freshworks on SmartRecruiters' public postings API (list only; India).
+        "careers.smartrecruiters.com": JsonApiProfile(
+            request_url=(
+                "https://api.smartrecruiters.com/v1/companies/Freshworks/postings"
+                "?country=in&limit={limit}&offset={offset}"
+            ),
+            fields=_fields(
+                id="id",
+                title="name",
+                url="https://jobs.smartrecruiters.com/Freshworks/{id}",
+                location="location.fullLocation",
+                posted_at="releasedDate",
+            ),
+            items_path="content",
+            total_path="totalFound",
+            page_size=100,
+            max_pages=10,
+        ),
+        # Goldman Sachs' careers GraphQL (api-higher.gs.com), India filter, 0-based pages.
+        "higher.gs.com": JsonApiProfile(
+            request_url="https://api-higher.gs.com/gateway/api/v1/graphql",
+            method="POST",
+            body={
+                "operationName": "GetRoles",
+                "variables": {
+                    "searchQueryInput": {
+                        "page": {"pageSize": "$limit", "pageNumber": "$page0"},
+                        "sort": {"sortStrategy": "POSTED_DATE", "sortOrder": "DESC"},
+                        "filters": [
+                            {
+                                "filterCategoryType": "LOCATION",
+                                "filters": [{"filter": "India", "subFilters": []}],
+                            }
+                        ],
+                        "experiences": ["EARLY_CAREER", "PROFESSIONAL"],
+                        "searchTerm": "",
+                    }
+                },
+                "query": _GOLDMAN_QUERY,
+            },
+            fields=_fields(
+                id="roleId",
+                title="jobTitle",
+                url="https://higher.gs.com/roles/{externalSource.sourceId}",
+                location="_location",
+                department="division",
+            ),
+            items_path="data.roleSearch.items",
+            total_path="data.roleSearch.totalCount",
+            page_size=100,
+            max_pages=10,
+            prepare=_goldman_prepare,
+        ),
+    }
+)
 
 
 def _profile_for_host(url: str) -> JsonApiProfile | None:
