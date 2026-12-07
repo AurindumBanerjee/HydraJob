@@ -1,0 +1,97 @@
+{
+ "refineSearch": {
+  "status": 200,
+  "hits": 3,
+  "totalHits": 122,
+  "data": {
+   "jobs": [
+    {
+     "country": "India",
+     "subCategory": "Administrative and Executive Support",
+     "type": "Full-Time",
+     "descriptionTeaser": "We are recruiting a Senior Executive Assistant to provide essential secretarial and administrative support to the MDs and Partners in Chennai. The role involves managing complex schedules, coordinating travel, and ensuring the smooth operation of business activities. Ideal for experienced professionals with strong organisational and communication skills.",
+     "state": "Tamil Nadu",
+     "siteType": "external",
+     "multi_category": [
+      "Business Operations"
+     ],
+     "reqId": "59993",
+     "jobId": "59993",
+     "city": "Chennai",
+     "industry": "",
+     "multi_location": [
+      "Chennai, Tamil Nadu, India"
+     ],
+     "title": "Senior Executive Assistant - Chennai",
+     "jobSeqNo": "BCG1US59993EXTERNALENGLOBAL",
+     "postedDate": "2026-10-07T00:00:00.000+0000",
+     "dateCreated": "2026-10-07T13:01:32.968+0000",
+     "applyUrl": "https://experiencedtalent.bcg.com/careerhub/explore/jobs/790318823030?post_onboarding_pid=790318823030&amp;show_apply=1&amp;profile_type=candidate&amp;customredirect=1&utm_source=Phenom",
+     "location": "Chennai, Tamil Nadu, India",
+     "category": "Business Operations",
+     "externalApply": true,
+     "isMultiLocation": true,
+     "isMultiCategory": true
+    },
+    {
+     "country": "India",
+     "subCategory": "Software Engineering",
+     "type": "Full-Time",
+     "descriptionTeaser": "Exciting opportunity for a Delivery AI Software Engineer to contribute to advanced web application development and GenAI feature design within BCG\u2019s X Delivery team. Collaborate with consulting and product teams, leveraging expertise in Python, React, and AI services. Ideal for candidates with strong web development and AI integration experience in commercial or consulting environments.",
+     "state": "Haryana",
+     "siteType": "external",
+     "multi_category": [
+      "Consulting",
+      "Technology and Engineering"
+     ],
+     "reqId": "60007",
+     "jobId": "60007",
+     "city": "Gurgaon",
+     "industry": "",
+     "multi_location": [
+      "Gurgaon, Haryana, India",
+      "Bengaluru, Karnataka, India"
+     ],
+     "title": "Delivery AI Software Engineer",
+     "jobSeqNo": "BCG1US60007EXTERNALENGLOBAL",
+     "postedDate": "2026-10-08T00:00:00.000+0000",
+     "dateCreated": "2026-10-08T07:01:44.846+0000",
+     "applyUrl": "https://experiencedtalent.bcg.com/careerhub/explore/jobs/790318839084?post_onboarding_pid=790318839084&amp;show_apply=1&amp;profile_type=candidate&amp;customredirect=1&utm_source=Phenom",
+     "location": "Gurgaon, Haryana, India",
+     "category": "Technology and Engineering",
+     "externalApply": true,
+     "isMultiLocation": true,
+     "isMultiCategory": true
+    },
+    {
+     "country": "India",
+     "subCategory": "Specialty Consulting",
+     "type": "Full-Time",
+     "descriptionTeaser": "Who We Are. Boston Consulting Group partners with leaders in business and society to tackle their most important challenges and capture their greatest opportunities. BCG delivers solutions through lea...",
+     "state": "Karnataka",
+     "siteType": "external",
+     "multi_category": [
+      "Technology and Engineering"
+     ],
+     "reqId": "57594",
+     "jobId": "57594",
+     "city": "Bengaluru",
+     "industry": "",
+     "multi_location": [
+      "Bengaluru, Karnataka, India"
+     ],
+     "title": "PLA Manager - IT Consulting",
+     "jobSeqNo": "BCG1US57594EXTERNALENGLOBAL",
+     "postedDate": "2026-05-21T00:00:00.000+0000",
+     "dateCreated": "2026-05-21T07:03:07.019+0000",
+     "applyUrl": "https://experiencedtalent.bcg.com/careerhub/explore/jobs/790315049252?post_onboarding_pid=790315049252&amp;show_apply=1&amp;profile_type=candidate&amp;customredirect=1&utm_source=Phenom",
+     "location": "Bengaluru, Karnataka, India",
+     "category": "Technology and Engineering",
+     "externalApply": true,
+     "isMultiLocation": true,
+     "isMultiCategory": true
+    }
+   ]
+  }
+ }
+}

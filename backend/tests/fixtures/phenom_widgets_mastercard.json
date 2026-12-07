@@ -1,0 +1,128 @@
+{
+ "refineSearch": {
+  "status": 200,
+  "hits": 4,
+  "totalHits": 99,
+  "data": {
+   "jobs": [
+    {
+     "type": "Full time",
+     "descriptionTeaser": "We are recruiting a Lead Data Engineer to drive technical leadership and design standards for data platforms at Mastercard. You will guide engineering practices, set architecture, and mentor a team. Ideal for experienced data engineers with strong technical expertise and leadership skills.",
+     "state": "Andhra Pradesh",
+     "siteType": "external",
+     "multi_category": [
+      "AI & Data"
+     ],
+     "reqId": "R-292041",
+     "city": "Hyderabad",
+     "multi_location": [
+      "Hyderabad, India, 500043"
+     ],
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Hyderabad-India/Lead-Data-Engineer_R-292041-1/apply",
+     "externalApply": false,
+     "cityState": "Hyderabad, Andhra Pradesh",
+     "country": "India",
+     "visibilityType": "External",
+     "jobId": "R-292041",
+     "title": "Lead Data Engineer",
+     "jobSeqNo": "MASRUSR292041EXTERNALENUS",
+     "postedDate": "2026-11-30T00:00:00.000+0000",
+     "dateCreated": "2026-09-30T16:41:38.251+0000",
+     "cityStateCountry": "Hyderabad, Andhra Pradesh, India",
+     "location": "Hyderabad, India, 500043",
+     "category": "AI & Data",
+     "isMultiLocation": true,
+     "isMultiCategory": false
+    },
+    {
+     "type": "Full time",
+     "descriptionTeaser": "Join our team as a Lead Data Engineer, driving the design and deployment of advanced data pipelines and cloud-native architectures to support Mastercard\u2019s global payment processing. Lead end-to-end data engineering projects, mentor junior engineers, and collaborate on innovative solutions. Ideal for experienced professionals with strong expertise in distributed computing and cloud technologies.",
+     "state": "Andhra Pradesh",
+     "siteType": "external",
+     "multi_category": [
+      "AI & Data"
+     ],
+     "reqId": "R-292042",
+     "city": "Hyderabad",
+     "multi_location": [
+      "Hyderabad, India, 500043"
+     ],
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Hyderabad-India/Lead-Data-Engineer_R-292042/apply",
+     "externalApply": false,
+     "cityState": "Hyderabad, Andhra Pradesh",
+     "country": "India",
+     "visibilityType": "External",
+     "jobId": "R-292042",
+     "title": "Lead Data Engineer",
+     "jobSeqNo": "MASRUSR292042EXTERNALENUS",
+     "postedDate": "2026-11-30T00:00:00.000+0000",
+     "dateCreated": "2026-09-30T16:41:38.290+0000",
+     "cityStateCountry": "Hyderabad, Andhra Pradesh, India",
+     "location": "Hyderabad, India, 500043",
+     "category": "AI & Data",
+     "isMultiLocation": true,
+     "isMultiCategory": false
+    },
+    {
+     "type": "Full time",
+     "descriptionTeaser": "We are looking for a Lead Software Engineer to drive the analysis, design, and delivery of software solutions at Mastercard. You will collaborate with global teams, define technical requirements, and ensure high-quality standards. Ideal candidates bring strong expertise in Java, microservices, and experience in agile or waterfall environments.",
+     "state": "Mah\u0101r\u0101shtra",
+     "siteType": "external",
+     "multi_category": [
+      "Engineering"
+     ],
+     "reqId": "R-291285",
+     "city": "Pune",
+     "multi_location": [
+      "Pune, India, 411006"
+     ],
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Pune-India/Lead-Software-Engineer_R-291285/apply",
+     "externalApply": false,
+     "cityState": "Pune, Mah\u0101r\u0101shtra",
+     "country": "India",
+     "visibilityType": "External",
+     "jobId": "R-291285",
+     "title": "Lead Software Engineer",
+     "jobSeqNo": "MASRUSR291285EXTERNALENUS",
+     "postedDate": "2026-12-07T00:00:00.000+0000",
+     "dateCreated": "2026-09-30T12:29:01.734+0000",
+     "cityStateCountry": "Pune, Mah\u0101r\u0101shtra, India",
+     "location": "Pune, India, 411006",
+     "category": "Engineering",
+     "isMultiLocation": true,
+     "isMultiCategory": false
+    },
+    {
+     "type": "Full time",
+     "descriptionTeaser": "We are currently hiring a Director, Payments Strategy & Execution to lead strategic initiatives and analysis supporting Mastercard\u2019s payment ecosystem. Drive market-wide programmes, collaborate with cross-functional teams, and deliver actionable insights. Ideal for experienced consulting professionals with strong analytics and stakeholder management skills.",
+     "state": "",
+     "siteType": "external",
+     "multi_category": [
+      "Sales"
+     ],
+     "reqId": "R-293075",
+     "city": "Singapore",
+     "multi_location": [
+      "Singapore, Singapore, 188537",
+      "Gurgaon, India, 122002"
+     ],
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Singapore/Director--Payments-Strategy---Execution--Consulting-Background-_R-293075/apply",
+     "externalApply": false,
+     "cityState": "Singapore",
+     "country": "Singapore",
+     "visibilityType": "External",
+     "jobId": "R-293075",
+     "title": "Director, Payments Strategy & Execution",
+     "jobSeqNo": "MASRUSR293075EXTERNALENUS",
+     "postedDate": "2026-10-13T00:00:00.000+0000",
+     "dateCreated": "2026-10-09T08:28:34.820+0000",
+     "cityStateCountry": "Singapore, Singapore",
+     "location": "Singapore, Singapore, 188537",
+     "category": "Sales",
+     "isMultiLocation": true,
+     "isMultiCategory": false
+    }
+   ]
+  }
+ }
+}

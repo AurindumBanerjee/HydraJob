@@ -1,0 +1,69 @@
+{
+ "results": [
+  {
+   "status": "PUBLIC",
+   "applyUrl": "https://jobs.smartrecruiters.com/PHONEPELIMITED/1000000000001173-ccm-tirupati",
+   "type": "Full-time",
+   "title": "CCM - Tirupati",
+   "department": "Lending Business",
+   "location": "Tirupati",
+   "updatedAt": "/Date(1788134400000)/"
+  },
+  {
+   "status": "PUBLIC",
+   "applyUrl": "https://jobs.smartrecruiters.com/PHONEPELIMITED/1000000000002944-claims-executive",
+   "type": "Contract",
+   "title": "Claims Executive",
+   "department": "Insurance Business",
+   "location": "Bengaluru",
+   "updatedAt": "/Date(1790121600000)/"
+  },
+  {
+   "status": "PUBLIC",
+   "applyUrl": "https://jobs.smartrecruiters.com/PHONEPELIMITED/1000000000002944-claims-executive",
+   "type": "Contract",
+   "title": "Claims Executive",
+   "department": "Insurance Business",
+   "location": "Bengaluru",
+   "updatedAt": "/Date(1790121600000)/"
+  },
+  {
+   "status": "PUBLIC",
+   "applyUrl": "https://jobs.smartrecruiters.com/PHONEPELIMITED/1000000000003566-talent-acquisition-lead",
+   "type": "Full-time",
+   "title": "Talent Acquisition Lead",
+   "department": "Human Resources",
+   "location": "Bengaluru",
+   "updatedAt": "/Date(1790812800000)/"
+  },
+  {
+   "status": "NOT_PUBLISHED",
+   "applyUrl": null,
+   "type": "Full-time",
+   "title": "Senior Executive, HR COE",
+   "department": "Human Resources",
+   "location": "Bengaluru",
+   "updatedAt": "/Date(1787616000000)/"
+  },
+  {
+   "status": "INTERNAL",
+   "applyUrl": null,
+   "type": "Full-time",
+   "title": "State Head Varanasi",
+   "department": "Offline Merchants Business",
+   "location": "Varanasi",
+   "updatedAt": "/Date(1790294400000)/"
+  },
+  {
+   "status": null,
+   "applyUrl": null,
+   "type": null,
+   "title": "Key Account Consultant, Offline BD & Account Management",
+   "department": "Offline Merchants Business",
+   "location": null,
+   "updatedAt": "/Date(1791763200000)/"
+  }
+ ],
+ "totalCount": 1000,
+ "fetchedAt": "2026-12-07T11:00:00.865Z"
+}

@@ -279,8 +279,8 @@ async def test_workday_description_raises_on_http_errors() -> None:
         )
 
 
-def test_only_workday_asks_for_descriptions() -> None:
+def test_only_known_adapters_ask_for_descriptions() -> None:
     from app.services.scraping.adapters import ADAPTER_REGISTRY
 
     wanting = {name for name, adapter in ADAPTER_REGISTRY.items() if adapter.fetches_descriptions}
-    assert wanting == {"workday"}
+    assert wanting == {"workday", "phenom", "ripplehire", "sap_careers", "standard_chartered"}

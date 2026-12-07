@@ -2,7 +2,13 @@
 
 from app.services.scraping import (
     api_adapters,  # noqa: F401  (registers workday, json_api)
+    avature_adapters,  # noqa: F401  (avature)
+    feed_adapters,  # noqa: F401  (rss_feed, wells_fargo_rss, zoho_recruit_rss)
     html_list_adapters,  # noqa: F401  (radancy, successfactors)
+    js_app_adapters,  # noqa: F401  (phonepe, swiggy)
+    phenom_adapters,  # noqa: F401  (phenom)
+    portal_adapters,  # noqa: F401  (ripplehire)
+    sf_adapters,  # noqa: F401  (sap_careers, standard_chartered)
     site_adapters,  # noqa: F401  (apple_jobs, deshaw, alphagrep, ...)
 )
 from app.services.scraping.adapters import (
