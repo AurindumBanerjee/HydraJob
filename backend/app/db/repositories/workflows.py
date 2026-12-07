@@ -10,6 +10,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import HydraJobError
 from app.db.base import utc_now
 from app.db.models import (
@@ -557,14 +558,27 @@ def _summary_to_extracted(
     )
 
 
+_DETAIL_FAILURES_BEFORE_GIVING_UP = 3
+
+
 async def scan_single_source(
     db: Session,
     *,
     source: CompanySource,
     sample_content: str | None = None,
+    detail_limit: int | None = None,
 ) -> IngestionRun:
-    """Scan one career-page source, upsert jobs, and apply the 3-miss closure rule."""
+    """Scan one career-page source, upsert jobs, and apply the 3-miss closure rule.
+
+    For boards whose list has no descriptions (Workday), jobs that still have none get one
+    detail request each, at most ``detail_limit`` per scan (default
+    ``SCRAPE_DETAIL_LIMIT_PER_SCAN``). Jobs that already have a description are never fetched.
+    """
     now = utc_now()
+    details_left = (
+        get_settings().SCRAPE_DETAIL_LIMIT_PER_SCAN if detail_limit is None else detail_limit
+    )
+    detail_failures = 0
     company = crud.get_company(db, source.company_id)
 
     run = IngestionRun(
@@ -617,6 +631,31 @@ async def scan_single_source(
                 dedup_index=dedup_index,
             )
             seen_job_ids.add(job.id)
+            if (
+                sample_content is None
+                and adapter.fetches_descriptions
+                and not job.description
+                and details_left > 0
+                and detail_failures < _DETAIL_FAILURES_BEFORE_GIVING_UP
+            ):
+                details_left -= 1
+                try:
+                    text = await adapter.fetch_description(
+                        summary, polite_fetch, source_url=source.career_url
+                    )
+                except Exception as exc:  # noqa: BLE001 - one posting must not sink the scan
+                    detail_failures += 1
+                    logger.warning(
+                        "Description fetch failed for %s: %s", summary.url, type(exc).__name__
+                    )
+                else:
+                    detail_failures = 0
+                    if text:
+                        job.description = text
+                        job.last_changed_at = utc_now()
+                        db.commit()
+                        if not is_new:
+                            is_updated = True
             if is_new:
                 jobs_new += 1
             elif is_updated:

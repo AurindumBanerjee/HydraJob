@@ -223,3 +223,64 @@ async def test_http_errors_and_non_json_fail_loudly() -> None:
         await adapter.fetch_listings(url, forbidden)
     with pytest.raises(RuntimeError, match="did not return JSON"):
         await adapter.fetch_listings(url, html)
+
+
+WORKDAY_SOURCE = "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"
+WORKDAY_POSTING = {
+    "title": "Software Engineering, MTS (Backend)",
+    "externalPath": "/job/India---Hyderabad/Software-Engineering--MTS--Backend-_JR350272",
+    "locationsText": "India - Hyderabad",
+    "bulletFields": ["JR350272"],
+}
+
+
+def _workday_summary(posting: dict = WORKDAY_POSTING):
+    listing = json.dumps({"total": 1, "jobPostings": [posting]})
+    jobs = get_adapter("workday").parse_listings(listing, WORKDAY_SOURCE, company_name="Salesforce")
+    return jobs[0]
+
+
+@pytest.mark.asyncio
+async def test_workday_description_comes_from_the_postings_own_json() -> None:
+    html = "<p>Build <b>Python</b> services.</p><ul><li>3+ years</li></ul>"
+    fetch = PagedFetch({"jobPostingInfo": {"jobDescription": html}})
+    text = await get_adapter("workday").fetch_description(
+        _workday_summary(), fetch, source_url=WORKDAY_SOURCE
+    )
+    assert fetch.calls[0]["url"] == (
+        "https://salesforce.wd12.myworkdayjobs.com/wday/cxs/salesforce/External_Career_Site"
+        "/job/India---Hyderabad/Software-Engineering--MTS--Backend-_JR350272"
+    )
+    assert "Build Python services." in text
+    assert "3+ years" in text and "<" not in text
+
+
+@pytest.mark.asyncio
+async def test_workday_description_is_none_without_text_or_a_job_path() -> None:
+    adapter = get_adapter("workday")
+    empty = PagedFetch({"jobPostingInfo": {"jobDescription": ""}})
+    summary = _workday_summary()
+    assert await adapter.fetch_description(summary, empty, source_url=WORKDAY_SOURCE) is None
+
+    odd = _workday_summary({**WORKDAY_POSTING, "externalPath": "/somewhere/else"})
+    never = PagedFetch({})
+    assert await adapter.fetch_description(odd, never, source_url=WORKDAY_SOURCE) is None
+    assert never.calls == []
+
+
+@pytest.mark.asyncio
+async def test_workday_description_raises_on_http_errors() -> None:
+    async def failing(url: str, **kwargs):
+        return _response({}, status=429)
+
+    with pytest.raises(RuntimeError, match="429"):
+        await get_adapter("workday").fetch_description(
+            _workday_summary(), failing, source_url=WORKDAY_SOURCE
+        )
+
+
+def test_only_workday_asks_for_descriptions() -> None:
+    from app.services.scraping.adapters import ADAPTER_REGISTRY
+
+    wanting = {name for name, adapter in ADAPTER_REGISTRY.items() if adapter.fetches_descriptions}
+    assert wanting == {"workday"}

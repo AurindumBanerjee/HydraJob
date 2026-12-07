@@ -31,6 +31,10 @@ async def scan_source_endpoint(
     source_id: UUID,
     db: Annotated[Session, Depends(get_db)],
     payload: Annotated[SourceContentRequest | None, Body()] = None,
+    detail_limit: Annotated[
+        int | None,
+        Query(ge=0, description="Max description fetches this scan (Workday); default: settings"),
+    ] = None,
 ) -> DiscoveryTriggerResponse:
     """Trigger a discovery scan for a single career-page source."""
     source = crud.get_source(db, source_id)
@@ -38,6 +42,7 @@ async def scan_source_endpoint(
         db,
         source=source,
         sample_content=payload.sample_content if payload else None,
+        detail_limit=detail_limit,
     )
     return DiscoveryTriggerResponse(
         runs=[IngestionRunResponse.model_validate(run)],

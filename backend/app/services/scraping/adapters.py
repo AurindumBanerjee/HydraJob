@@ -191,6 +191,19 @@ class JobSourceAdapter(ABC):
     ) -> ExtractedJobData:
         """Parse an individual job posting detail payload into ExtractedJobData."""
 
+    # True when the listing carries no descriptions and ``fetch_description`` can get one.
+    fetches_descriptions: bool = False
+
+    async def fetch_description(
+        self,
+        summary: DiscoveredJobSummary,
+        fetch: FetchFn,
+        *,
+        source_url: str,
+    ) -> str | None:
+        """Plain-text description for one listed job (one request); None if there is none."""
+        return None
+
     def build_listing_url(
         self,
         source_url: str,

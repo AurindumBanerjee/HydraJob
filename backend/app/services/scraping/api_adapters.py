@@ -393,11 +393,38 @@ class WorkdayAdapter(_ProfileAdapter):
     """Workday career sites (``<tenant>.wd<N>.myworkdayjobs.com/<site>``).
 
     Uses the same ``/wday/cxs/<tenant>/<site>/jobs`` JSON search the site's own page calls.
-    The list has title, location and id only; descriptions would need one request per job.
+    The list has title, location and id only, so the description comes from the posting's own
+    ``/wday/cxs/<tenant>/<site>/job/...`` JSON, one request per job (``fetch_description``).
     Searches for "India" by default (``search_text`` in the source config overrides it).
     """
 
     name = "workday"
+    fetches_descriptions = True
+
+    def detail_url(self, summary: DiscoveredJobSummary, source_url: str) -> str | None:
+        profile = self.resolve_profile(source_url)
+        path = str(summary.raw_payload.get("externalPath") or "")
+        if profile is None or not path.startswith("/job/"):
+            return None
+        return profile.request_url.removesuffix("/jobs") + path
+
+    async def fetch_description(
+        self,
+        summary: DiscoveredJobSummary,
+        fetch: FetchFn,
+        *,
+        source_url: str,
+    ) -> str | None:
+        url = self.detail_url(summary, source_url)
+        if url is None:
+            return None
+        response = await fetch(url, timeout=30.0, max_bytes=2_000_000)
+        if response.status_code >= 400:
+            raise RuntimeError(f"Posting returned HTTP {response.status_code}")
+        payload = _try_parse_json(response.text)
+        html = _dig(payload, "jobPostingInfo.jobDescription") if payload else None
+        text = html_to_plain_text(str(html)) if html else ""
+        return text.strip() or None
 
     def can_handle(self, url: str, content: str | None = None) -> bool:
         return extract_domain(url).endswith(".myworkdayjobs.com")
