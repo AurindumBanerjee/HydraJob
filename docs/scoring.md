@@ -14,7 +14,7 @@ Stored in the database (Profile page, or `PUT /api/v1/profile`). A fresh databas
 | Degree | B.Tech Computer Science and Engineering, IIT Jodhpur, graduating 2027, CGPA 9.17 |
 | Experience | 0.5 years (InfoEdge internship, research internship, teaching assistant) |
 | Skills | Only what the resume and projects show. Nothing is added because a job asks for it. |
-| Target titles, in order | Machine Learning Engineer, AI Engineer, Software Engineer, Data Analyst, Data Scientist |
+| Target titles, in order | Quant, Machine Learning Engineer, AI Engineer, Software Engineer, Data Analyst, Data Scientist |
 | Counted as the same title | SDE, Software Developer, Software Development Engineer, ML Engineer, Applied Scientist, GenAI Engineer, Data Engineer |
 | Where | India only. Onsite, hybrid and remote are all fine |
 | Preferred cities | Mumbai/Bombay, Bengaluru/Bangalore, Hyderabad, Pune, Gurugram/Gurgaon, Noida, Delhi |
@@ -64,22 +64,50 @@ ignored ("São Paulo"), and a job listed in both India and abroad counts as Indi
 
 ### Target titles
 
-Role relevance (10% of the score) compares the job title with the five target titles. A title that
+Role relevance (10% of the score) compares the job title with the six target titles. A title that
 contains a target title, or one of its close variants as whole words, is a match and scores 95 for
-the first title, 93 for the second, 91, 89 and 87 down the list. That is the order of preference;
-all five stay "relevant". Variants live in `ROLE_VARIANTS` in `scorer.py`:
+Quant, 95 for Machine Learning Engineer, then 93, 91, 89 and 87 down the list. That is the order of
+preference; all six stay "relevant". Variants live in `ROLE_VARIANTS` in `scorer.py`:
 
 | Target title | Counts as the same title |
 |---|---|
+| Quant | Quantitative / Quant Researcher, Developer, Analyst, Engineer, Trader; Algorithmic Trading Engineer or Developer; Trading Systems Engineer; Low Latency or HFT Software Engineer. Interns and new grads included. Software engineering titles at a quant firm (see below) |
 | Machine Learning Engineer | ML Engineer, Applied Scientist |
 | AI Engineer | GenAI / Gen AI / Generative AI Engineer, AI/ML Engineer, LLM Engineer |
 | Software Engineer | SDE, Software Developer, Software Development Engineer |
 | Data Analyst | |
 | Data Scientist | Data Engineer |
 
+#### Quant
+
+Quant matches only quant-specific titles (`app/services/matching/quant.py`). There is no word
+overlap rule for it, so a bare "Analyst", "Trader", "Risk Analyst" or "Operations" title never
+inherits the quant score; this is the same mistake the plain "Analyst" match made for Data
+Analyst. "Quantitative Risk Manager" and "Quantum Software Engineer" do not match either.
+
+A **quant firm** is a company whose industry mentions "quant" (the seeded "Quantitative Finance":
+Jane Street, Optiver, IMC, Hudson River Trading, Jump Trading, Tower Research Capital, D. E. Shaw,
+Quadeye). Two things follow:
+
+- Their software engineering titles (Software Engineer, Software Engineer (Trading), Core Developer,
+  SDE, Developer, interns included) count as quant and score 97. Elsewhere "Core Developer" gets only
+  the technical floor and "Software Engineer" scores as Software Engineer (91).
+- **Company-category bonus:** a quant role at a quant firm gets +5 on the overall score
+  (`QUANT_FIRM_BONUS`), added before the caps, so ineligible, abroad, pay-below-floor and
+  role-mismatch limits still apply. It is shown in the strengths ("Quant role at a quant firm").
+  Tower's Quantitative Analyst in Gift City went from 81 to 91 (high priority) because of it.
+
+On 2026-12-07 the Quant family changed the scores of only 16 stored jobs, all upwards, and one
+position in the top 20 (Tower's Quantitative Analyst, now third). The reason is that 94 of the 95
+non-ineligible quant-tier jobs are abroad (Jane Street, Jump, Hudson River and Tower in New York,
+London, Hong Kong, Singapore, Chicago ...), so they rise to the abroad cap of 64 and stay "review".
+The Optiver Mumbai quant role is a Lead role and ineligible. Quant openings in India are rare in
+the scanned data; Tower's Gift City role is the one that qualifies.
+
 Anything else is scored by word overlap, with a floor for plainly technical titles. A title like
 Recruiter, Sales or Business Strategy still hits the low-relevance cap (54), so it ranks low but
-stays visible. The saved searches in `config/job_searches.yaml` use the same five families, with
+stays visible. The saved searches in `config/job_searches.yaml` use the same six families (the quant search covers
+2027 new grad and internships, India only), with
 India-only locations and no bare "Remote" (which would also match "Remote - US").
 
 ### Experience and seniority
@@ -159,8 +187,8 @@ Nothing else in the table changed.
 | Ineligible | 4,401 |
 | Low relevance | 768 |
 | Review | 697 |
-| Good | 25 |
-| High priority | 12 |
+| Good | 24 |
+| High priority | 13 |
 
 Of the 37 good or high priority jobs, 35 are in India; the other two (Stripe front-end roles) list no
 location. 4,401 ineligible is most of the set because
