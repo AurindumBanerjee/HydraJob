@@ -8,7 +8,12 @@ import pytest
 
 from app.core.config import get_settings
 from app.services.scraping import SafeFetchResult, polite
-from app.services.scraping.polite import RobotsDisallowedError, polite_fetch
+from app.services.scraping.polite import (
+    AiAgentBlockedError,
+    RobotsDisallowedError,
+    find_ai_agent_ban,
+    polite_fetch,
+)
 
 
 def _result(url: str, status: int = 200, text: str = "") -> SafeFetchResult:
@@ -33,7 +38,9 @@ def _fake_site(robots_status: int, robots_text: str = "", body: str = '{"jobs": 
 
 @pytest.fixture(autouse=True)
 def _robots_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The tests below cover strict mode; the user-triggered default is tested at the end.
     monkeypatch.setenv("SCRAPE_RESPECT_ROBOTS", "true")
+    monkeypatch.setenv("SCRAPE_ROBOTS_MODE", "strict")
     get_settings.cache_clear()
 
 
@@ -164,3 +171,61 @@ async def test_rate_limited_robots_file_blocks_the_scan() -> None:
         with pytest.raises(RobotsDisallowedError, match="could not be read"):
             await polite_fetch("https://api.example.com/postings/acme")
     assert calls == ["https://api.example.com/robots.txt"]
+
+
+@pytest.fixture
+def user_triggered(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SCRAPE_ROBOTS_MODE", "user_triggered")
+    get_settings.cache_clear()
+
+
+async def test_user_triggered_mode_ignores_general_disallow(user_triggered: None) -> None:
+    fetch, calls = _fake_site(200, "User-agent: *\nDisallow: /\n")
+    with patch.object(polite, "safe_fetch_url", new=fetch):
+        result = await polite_fetch("https://careers.example.com/jobs/search")
+
+    assert result.status_code == 200
+    assert calls[-1].endswith("/jobs/search")
+
+
+@pytest.mark.parametrize("status", [429, 500, 503, -1])
+async def test_user_triggered_mode_does_not_need_a_readable_robots_file(
+    user_triggered: None, status: int
+) -> None:
+    fetch, calls = _fake_site(status)
+    with patch.object(polite, "safe_fetch_url", new=fetch):
+        result = await polite_fetch("https://api.example.com/postings/acme")
+
+    assert result.status_code == 200
+    assert calls[-1].endswith("/postings/acme")
+
+
+@pytest.mark.parametrize(
+    "robots",
+    [
+        "User-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+        "User-agent: GPTBot\nUser-agent: CCBot\nDisallow: /careers\n",
+        "User-agent: HydraJob\nDisallow: /\n",
+    ],
+)
+async def test_an_explicit_ai_agent_ban_still_blocks(user_triggered: None, robots: str) -> None:
+    fetch, calls = _fake_site(200, robots)
+    with patch.object(polite, "safe_fetch_url", new=fetch):
+        with pytest.raises(AiAgentBlockedError, match="AI-agent ban"):
+            await polite_fetch("https://example.com/careers/jobs")
+
+    assert calls == ["https://example.com/robots.txt"]
+
+
+async def test_an_ai_ban_on_another_path_does_not_block(user_triggered: None) -> None:
+    fetch, _ = _fake_site(200, "User-agent: GPTBot\nDisallow: /blog\n")
+    with patch.object(polite, "safe_fetch_url", new=fetch):
+        result = await polite_fetch("https://example.com/careers/jobs")
+
+    assert result.status_code == 200
+
+
+def test_find_ai_agent_ban_names_the_agent_and_ignores_the_wildcard() -> None:
+    assert find_ai_agent_ban("User-agent: *\nDisallow: /\n", "/jobs") is None
+    reason = find_ai_agent_ban("User-agent: anthropic-ai\nDisallow: /\n", "/jobs")
+    assert reason is not None and "anthropic-ai" in reason

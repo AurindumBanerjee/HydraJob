@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.matching.salary import find_salary
+from app.services.scraping.polite import AI_BAN_PREFIX
 
 ROLE_COLUMNS = [
     "company",
@@ -141,4 +142,33 @@ def render_companies_txt(
     for title, lines in groups.items():
         if lines:
             out += [f"{title} ({len(lines)})", "-" * 40, *lines, ""]
+    return "\n".join(out)
+
+
+def render_blocked_txt(
+    companies: list[dict[str, Any]], sources: list[dict[str, Any]], today: str
+) -> str:
+    """Sites that explicitly ban AI agents, with the reason; HydraJob does not scan them.
+
+    A company is listed when a scan was refused for that reason (the source's last error starts
+    with ``AI-agent ban``) or when its notes record one found during onboarding.
+    """
+    names = {c["id"]: c for c in companies}
+    reasons: dict[str, str] = {}
+    for source in sources:
+        error = str(source.get("last_error") or "")
+        company = names.get(source.get("company_id", ""))
+        if company and error.startswith(AI_BAN_PREFIX):
+            reasons[company["name"]] = error
+    for company in companies:
+        notes = str(company.get("notes") or "")
+        if notes.startswith(AI_BAN_PREFIX) and company["name"] not in reasons:
+            reasons[company["name"]] = notes.splitlines()[0]
+
+    out = [f"HydraJob: sites that ban AI agents, {today}: {len(reasons)} not scanned", ""]
+    if not reasons:
+        out.append("None so far.")
+    for name in sorted(reasons, key=str.lower):
+        out.append(f"{name} | {reasons[name]}")
+    out.append("")
     return "\n".join(out)

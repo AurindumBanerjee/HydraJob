@@ -26,6 +26,43 @@ class RobotsDisallowedError(RuntimeError):
     """The site's robots.txt does not allow this URL for our user agent."""
 
 
+AI_BAN_PREFIX = "AI-agent ban"
+
+
+class AiAgentBlockedError(RobotsDisallowedError):
+    """The site's robots.txt explicitly bans AI agents from this URL; the scan is skipped."""
+
+
+# User-agent tokens that name AI agents. A robots.txt group for one of these (or for HydraJob
+# itself) that disallows the path is an explicit ban, even in user-triggered mode.
+AI_AGENT_TOKENS = (
+    "hydrajob",
+    "gptbot",
+    "chatgpt-user",
+    "oai-searchbot",
+    "claudebot",
+    "claude-web",
+    "claude-user",
+    "claude-searchbot",
+    "anthropic-ai",
+    "google-extended",
+    "google-agent",
+    "ccbot",
+    "perplexitybot",
+    "perplexity-user",
+    "bytespider",
+    "applebot-extended",
+    "cohere-ai",
+    "meta-externalagent",
+    "meta-externalfetcher",
+    "amazonbot",
+    "diffbot",
+    "omgili",
+    "youbot",
+    "mistralai-user",
+)
+
+
 @dataclass
 class RobotsRules:
     """Allow/Disallow rules for one user agent, matched the way RFC 9309 describes.
@@ -57,10 +94,11 @@ def _compile_pattern(pattern: str) -> re.Pattern[str]:
     return re.compile(regex + ("$" if anchored else ""))
 
 
-def parse_robots(text: str, agent: str = USER_AGENT_TOKEN) -> RobotsRules:
-    """Collect the rules that apply to ``agent``: its own groups, else the ``*`` groups."""
-    token = agent.lower()
-    groups: list[tuple[set[str], list[tuple[bool, str]], float | None]] = []
+_Group = tuple[set[str], list[tuple[bool, str]], float | None]
+
+
+def _parse_groups(text: str) -> list[_Group]:
+    groups: list[_Group] = []
     agents: set[str] = set()
     rules: list[tuple[bool, str]] = []
     delay: float | None = None
@@ -92,10 +130,12 @@ def parse_robots(text: str, agent: str = USER_AGENT_TOKEN) -> RobotsRules:
             except ValueError:
                 pass
     close_group()
+    return groups
 
-    matching = [g for g in groups if token in g[0]] or [g for g in groups if "*" in g[0]]
+
+def _rules_from(groups: list[_Group]) -> RobotsRules:
     result = RobotsRules()
-    for _, group_rules, group_delay in matching:
+    for _, group_rules, group_delay in groups:
         for allow, pattern in group_rules:
             result.rules.append((allow, _compile_pattern(pattern), len(pattern)))
         if group_delay is not None:
@@ -103,11 +143,33 @@ def parse_robots(text: str, agent: str = USER_AGENT_TOKEN) -> RobotsRules:
     return result
 
 
+def parse_robots(text: str, agent: str = USER_AGENT_TOKEN) -> RobotsRules:
+    """Collect the rules that apply to ``agent``: its own groups, else the ``*`` groups."""
+    token = agent.lower()
+    groups = _parse_groups(text)
+    matching = [g for g in groups if token in g[0]] or [g for g in groups if "*" in g[0]]
+    return _rules_from(matching)
+
+
+def find_ai_agent_ban(text: str, path: str) -> str | None:
+    """Reason text if a group naming an AI agent (or HydraJob) disallows ``path``, else None.
+
+    Only groups that name the agent count: ``User-agent: *`` is the general crawler rule, not
+    an AI ban.
+    """
+    for token in AI_AGENT_TOKENS:
+        named = [g for g in _parse_groups(text) if token in g[0]]
+        if named and not _rules_from(named).allows(path):
+            return f"robots.txt disallows {path} for the AI agent '{token}'"
+    return None
+
+
 @dataclass
 class _RobotsEntry:
     parser: RobotsRules | None  # None means "no rules, everything allowed"
     fetched_at: float
-    unavailable: bool = False  # 5xx / 429 / network failure: treat as fully disallowed
+    unavailable: bool = False  # 5xx / 429 / network failure: strict mode treats it as disallowed
+    text: str = ""
 
 
 _robots_cache: dict[str, _RobotsEntry] = {}
@@ -163,27 +225,43 @@ async def _load_robots(origin: str) -> _RobotsEntry:
             entry = _RobotsEntry(
                 parser=parse_robots(result.text),
                 fetched_at=time.monotonic(),
+                text=result.text,
             )
     _robots_cache[origin] = entry
     return entry
 
 
 async def check_robots(url: str) -> float | None:
-    """Raise if robots.txt forbids ``url``; otherwise return its Crawl-delay, if any."""
-    if not get_settings().SCRAPE_RESPECT_ROBOTS:
+    """Apply the robots policy to ``url``; return the site's Crawl-delay, if it states one.
+
+    ``SCRAPE_ROBOTS_MODE=user_triggered`` (default): every scan is started by the owner, so the
+    general ``User-agent: *`` rules and an unreadable robots.txt do not stop it. A group that
+    names an AI agent (or HydraJob) and disallows the path still does: that raises
+    ``AiAgentBlockedError``. ``strict`` applies robots.txt in full, as a crawler would.
+    """
+    settings = get_settings()
+    if not settings.SCRAPE_RESPECT_ROBOTS:
         return None
+    strict = settings.SCRAPE_ROBOTS_MODE == "strict"
 
     entry = await _load_robots(_origin(url))
     if entry.unavailable:
-        raise RobotsDisallowedError(
-            f"robots.txt for {_origin(url)} could not be read; skipping to stay polite."
-        )
+        if strict:
+            raise RobotsDisallowedError(
+                f"robots.txt for {_origin(url)} could not be read; skipping to stay polite."
+            )
+        return None
     if entry.parser is None:
         return None
     parts = urlsplit(url)
     path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
-    if not entry.parser.allows(path):
-        raise RobotsDisallowedError(f"robots.txt disallows fetching {url}")
+    if strict:
+        if not entry.parser.allows(path):
+            raise RobotsDisallowedError(f"robots.txt disallows fetching {url}")
+    else:
+        reason = find_ai_agent_ban(entry.text, path)
+        if reason:
+            raise AiAgentBlockedError(f"{AI_BAN_PREFIX}: {reason} ({_origin(url)})")
     return entry.parser.crawl_delay
 
 

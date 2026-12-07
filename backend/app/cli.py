@@ -30,7 +30,7 @@ from typing import Any
 
 import httpx
 
-from app.exports import render_companies_txt, role_row, write_roles_csv
+from app.exports import render_blocked_txt, render_companies_txt, role_row, write_roles_csv
 from app.services.matching.quant import is_quant_role
 from app.services.matching.scorer import LOCATION_CATEGORY_SCORES
 
@@ -442,8 +442,15 @@ def refresh(
     return 0
 
 
-def export_tracking(api: str, *, companies_path: Path, roles_path: Path, timeout: float) -> int:
-    """Write companies.txt and roles.csv from what the API holds (every active role)."""
+def export_tracking(
+    api: str,
+    *,
+    companies_path: Path,
+    roles_path: Path,
+    timeout: float,
+    blocked_path: Path | None = None,
+) -> int:
+    """Write companies.txt, roles.csv and blocked_sites.txt from what the API holds."""
     with _client(api, timeout) as client:
         companies = _all_items(client, "/companies")
         sources = _all_items(client, "/sources")
@@ -463,6 +470,10 @@ def export_tracking(api: str, *, companies_path: Path, roles_path: Path, timeout
         encoding="utf-8",
     )
     written = write_roles_csv(roles_path, rows)
+    blocked = blocked_path or companies_path.with_name("blocked_sites.txt")
+    blocked.write_text(
+        render_blocked_txt(companies, sources, f"{date.today():%Y-%m-%d}"), encoding="utf-8"
+    )
     print(f"Wrote {companies_path} ({len(companies)} companies) and {roles_path} ({written} roles)")
     return 0
 
@@ -517,6 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--timeout", type=float, default=300.0)
     e.add_argument("--companies", default="companies.txt", help="Company list file")
     e.add_argument("--roles", default="roles.csv", help="Roles file (CSV)")
+    e.add_argument("--blocked", help="Sites that ban AI agents (default: next to --companies)")
     args = parser.parse_args(argv)
 
     if args.command == "export":
@@ -526,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
                 companies_path=Path(args.companies),
                 roles_path=Path(args.roles),
                 timeout=args.timeout,
+                blocked_path=Path(args.blocked) if args.blocked else None,
             )
         except httpx.HTTPError as exc:
             print(f"Export failed: {exc}. Is the stack running?", file=sys.stderr)

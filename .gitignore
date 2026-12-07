@@ -252,3 +252,4 @@ context.md
 # Generated tracking files (python -m app.cli export)
 companies.txt
 roles.csv
+blocked_sites.txt

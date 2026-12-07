@@ -138,7 +138,7 @@ The dashboard tests run with `python -m pytest` inside `dashboard/`.
 |---|---|---|
 | `APP_API_KEY` | blank | When set, the API, dashboard and CLI send and require `X-API-Key` |
 | `SCRAPE_COOLDOWN_SECONDS` | 10 | Pause between requests to the same site |
-| `SCRAPE_RESPECT_ROBOTS` | true | Leave on; scans skip sites whose robots.txt forbids them |
+| `SCRAPE_ROBOTS_MODE` | user_triggered | `user_triggered`: only explicit AI-agent bans in robots.txt stop a scan (listed in `blocked_sites.txt`); `strict`: obey robots.txt fully |
 | `SCRAPE_DETAIL_LIMIT_PER_SCAN` | 40 | Workday descriptions fetched per scan, for jobs that have none yet |
 | `OLLAMA_MODEL` | blank | Model name for `--use-ollama` |
 

@@ -54,7 +54,7 @@ The planned v2 design (AWS + Caddy + n8n) is kept in [figures/system_topology_v2
 
 A source is a company career page plus an adapter that knows how to list its jobs
 (`backend/app/services/scraping/adapters.py`, `api_adapters.py`). Every request goes through
-`polite_fetch`: robots.txt is honoured, each domain has a cooldown, and nothing bypasses logins or CAPTCHAs.
+`polite_fetch`: explicit AI-agent bans in robots.txt are honoured (general rules are not, scans are user-triggered), each domain has a cooldown, and nothing bypasses logins or CAPTCHAs.
 
 | Adapter | Used for |
 |---|---|

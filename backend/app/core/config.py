@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -66,6 +67,9 @@ class Settings(BaseSettings):
 
     SCRAPE_COOLDOWN_SECONDS: float = Field(default=10.0, ge=0)
     SCRAPE_RESPECT_ROBOTS: bool = True
+    # user_triggered: scans are started by the owner, so general robots.txt rules are not
+    # enforced, but an explicit AI-agent ban is. strict: obey robots.txt fully.
+    SCRAPE_ROBOTS_MODE: Literal["user_triggered", "strict"] = "user_triggered"
     # Boards whose list has no descriptions (Workday) get one request per job. At most this
     # many per scan, only for jobs that have no description yet, so scans stay short.
     SCRAPE_DETAIL_LIMIT_PER_SCAN: int = Field(default=40, ge=0)

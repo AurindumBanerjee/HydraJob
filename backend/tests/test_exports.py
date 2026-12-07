@@ -118,3 +118,21 @@ def test_export_command_writes_both_files(tmp_path: Path, monkeypatch) -> None:
     with roles.open(encoding="utf-8-sig", newline="") as handle:
         row = next(csv.DictReader(handle))
     assert (row["company"], row["score"], row["recommendation"]) == ("Acme", "88", "GOOD")
+
+
+def test_blocked_sites_lists_ai_bans_from_scans_and_from_notes() -> None:
+    companies = [
+        {"id": "c1", "name": "Scanned Co", "notes": None},
+        {"id": "c2", "name": "Noted Co", "notes": "AI-agent ban: robots.txt names GPTBot\nmore"},
+        {"id": "c3", "name": "Fine Co", "notes": "Verified 2026-12-07"},
+    ]
+    sources = [
+        {"company_id": "c1", "last_error": "AI-agent ban: robots.txt disallows /jobs for 'ccbot'"},
+        {"company_id": "c3", "last_error": "HTTP 500"},
+    ]
+    text = exports.render_blocked_txt(companies, sources, "2026-12-07")
+    assert "2 not scanned" in text
+    assert "Scanned Co | AI-agent ban: robots.txt disallows /jobs for 'ccbot'" in text
+    assert "Noted Co | AI-agent ban: robots.txt names GPTBot" in text
+    assert "Fine Co" not in text
+    assert "None so far." in exports.render_blocked_txt(companies[2:], [], "2026-12-07")

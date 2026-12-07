@@ -6,13 +6,17 @@ How HydraJob reads company career pages, which companies work today, and how to 
 
 - Only public endpoints. No logins, no CAPTCHA workarounds, no spoofed browsers.
 - Every automated request goes through `polite_fetch` (`backend/app/services/scraping/polite.py`):
-  - `robots.txt` is read per site (cached for an hour) and matched the RFC 9309 way: longest
-    rule wins, `*` and `$` work, Allow beats Disallow on a tie. A missing file (404/401/403)
-    means allowed. An unreadable one (5xx, 429, network error) means the scan is skipped.
-  - A `Crawl-delay` in robots.txt raises that site's wait.
+  - **Robots policy (`SCRAPE_ROBOTS_MODE`, default `user_triggered`).** Every scan is started by you, so
+    the general `User-agent: *` rules and an unreadable robots.txt (429, 5xx) do not stop it. A robots.txt
+    group that names an AI agent (GPTBot, ClaudeBot, anthropic-ai, Google-Extended, CCBot, ... or HydraJob
+    itself) and disallows the path is an explicit ban: the scan is refused with `AI-agent ban: ...`, and the
+    company is listed with the reason in `blocked_sites.txt` (written by `python -m app.cli export`).
+    `SCRAPE_ROBOTS_MODE=strict` obeys robots.txt in full (RFC 9309: longest rule wins, an unreadable file
+    skips the scan). Nothing in either mode bypasses a login, a CAPTCHA or a 403/429 from the site itself.
+  - A `Crawl-delay` in robots.txt still raises that site's wait.
   - At least `SCRAPE_COOLDOWN_SECONDS` (default 10) between requests to the same host.
   - Identified as `HydraJob-personal-job-tracker/0.1`.
-- `SCRAPE_RESPECT_ROBOTS=false` exists for local debugging only. Leave it on.
+- `SCRAPE_RESPECT_ROBOTS=false` skips the robots lookup entirely (local debugging).
 - A job URL you paste yourself is a user-initiated request and is not routed through robots.txt.
 
 ## Adapters
