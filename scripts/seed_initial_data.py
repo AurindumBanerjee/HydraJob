@@ -115,8 +115,14 @@ def seed_to_api(
     searches: list[dict[str, Any]],
     base_url: str,
     api_key: str | None,
+    sync: bool = False,
 ) -> None:
-    """Idempotently create companies, company sources, and job searches via FastAPI."""
+    """Idempotently create companies, company sources, and job searches via FastAPI.
+
+    With ``sync`` a company or source that already exists is also brought in line with the YAML
+    (industry, website, notes, career URL, adapter, status, active). Without it, existing
+    records are left alone, so changes made on the dashboard survive a re-seed.
+    """
     base = base_url.rstrip("/")
 
     existing_companies = list_all_paginated(base, "/api/v1/companies", api_key)
@@ -127,6 +133,7 @@ def seed_to_api(
 
     created_companies = 0
     created_sources = 0
+    updated = 0
     for src in sources:
         key = src["name"].strip().lower()
         company = company_by_name.get(key)
@@ -144,9 +151,48 @@ def seed_to_api(
             )
             company_by_name[key] = company
             created_companies += 1
+        elif sync:
+            wanted = {
+                "industry": src["industry"],
+                "website": src["website"],
+                "notes": src.get("notes"),
+            }
+            if any(company.get(k) != v for k, v in wanted.items()):
+                api_request("PUT", f"{base}/api/v1/companies/{company['id']}", api_key, wanted)
+                updated += 1
 
         career_key = src["career_url"].rstrip("/").lower()
-        if career_key not in source_urls:
+        own = [
+            e for e in existing_sources
+            if e["company_id"] == company["id"] and not e.get("is_archived")
+        ]
+        if sync and own and career_key not in {e["career_url"].rstrip("/").lower() for e in own}:
+            # Same company, new address (a moved careers site): update, do not duplicate.
+            target = own[0]
+            api_request(
+                "PUT",
+                f"{base}/api/v1/sources/{target['id']}",
+                api_key,
+                {
+                    "career_url": src["career_url"],
+                    "adapter_name": src["adapter"],
+                    "status": src["status"],
+                    "is_active": bool(src["active"]),
+                },
+            )
+            source_urls.add(career_key)
+            updated += 1
+        elif sync and own:
+            target = next(e for e in own if e["career_url"].rstrip("/").lower() == career_key)
+            wanted_src = {
+                "adapter_name": src["adapter"],
+                "status": src["status"],
+                "is_active": bool(src["active"]),
+            }
+            if any(target.get(k) != v for k, v in wanted_src.items()):
+                api_request("PUT", f"{base}/api/v1/sources/{target['id']}", api_key, wanted_src)
+                updated += 1
+        elif career_key not in source_urls:
             api_request(
                 "POST",
                 f"{base}/api/v1/sources",
@@ -175,7 +221,8 @@ def seed_to_api(
 
     print(
         f"Seed complete: created {created_companies} companies, "
-        f"{created_sources} sources, {created_searches} searches."
+        f"{created_sources} sources, {created_searches} searches"
+        + (f"; updated {updated} existing records." if sync else ".")
     )
 
 
@@ -193,6 +240,11 @@ def main() -> int:
         default=os.getenv("APP_API_KEY", ""),
         help="Optional X-API-Key header value (default: APP_API_KEY env var).",
     )
+    parser.add_argument(
+        "--sync",
+        action="store_true",
+        help="With --apply, also update existing companies and sources to match the YAML.",
+    )
     args = parser.parse_args()
 
     sources, searches = validate_configs()
@@ -206,7 +258,7 @@ def main() -> int:
         print(f"  - {search['name']} (active={search.get('is_active', True)}, min_score={search.get('min_match_score')})")
 
     if args.apply:
-        seed_to_api(sources, searches, args.api_base_url, args.api_key or None)
+        seed_to_api(sources, searches, args.api_base_url, args.api_key or None, sync=args.sync)
     else:
         print("Dry-run complete. Pass --apply to seed into a running FastAPI backend.")
     return 0
