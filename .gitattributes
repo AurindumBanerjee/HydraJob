@@ -1,2 +1,6 @@
 # Shell scripts run inside Linux containers: keep LF even when a Windows checkout would convert to CRLF.
 *.sh text eol=lf
+
+# Source and config are stored and checked out with LF on every platform.
+*.py text eol=lf
+*.yaml text eol=lf
