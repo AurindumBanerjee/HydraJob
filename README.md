@@ -28,12 +28,12 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
    docker compose exec ollama ollama pull qwen2.5:7b-instruct
    ```
 
-3. **Seed companies and searches**
+3. **Seed companies and searches** (needs PyYAML: `pip install pyyaml`)
    ```bash
    python scripts/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
    ```
 
-4. **Activate sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources**, test each company, and activate those that pass. Seeds start inactive; 25 of the 35 in `config/company_sources.yaml` are verified and ready to activate (see [docs/sources.md](docs/sources.md)).
+4. **Check sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources** and test any company you add. 25 of the 35 seeds in `config/company_sources.yaml` are verified and start active; the other 10 need configuration first (see [docs/sources.md](docs/sources.md)).
 
 5. **Refresh for new jobs** (run as often as you like)
    ```bash
