@@ -17,14 +17,21 @@ from app.services.scraping.polite import reset_polite_state
 
 
 @pytest.fixture(autouse=True)
-def _reset_settings_cache(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+def _reset_settings_cache(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> Generator[None, None, None]:
     """Keep settings isolated per test and clear lru_cache before/after."""
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.delenv("APP_API_KEY", raising=False)
     monkeypatch.delenv("APP_SECRET_KEY", raising=False)
-    # Scans in tests are mocked: no waiting between requests, no robots.txt lookups.
-    monkeypatch.setenv("SCRAPE_COOLDOWN_SECONDS", "0")
-    monkeypatch.setenv("SCRAPE_RESPECT_ROBOTS", "false")
+    if request.node.get_closest_marker("live"):
+        # Live tests reach real sites, so robots.txt and the per-site cooldown stay on.
+        monkeypatch.delenv("SCRAPE_COOLDOWN_SECONDS", raising=False)
+        monkeypatch.delenv("SCRAPE_RESPECT_ROBOTS", raising=False)
+    else:
+        # Scans in tests are mocked: no waiting between requests, no robots.txt lookups.
+        monkeypatch.setenv("SCRAPE_COOLDOWN_SECONDS", "0")
+        monkeypatch.setenv("SCRAPE_RESPECT_ROBOTS", "false")
     get_settings.cache_clear()
     reset_polite_state()
     yield

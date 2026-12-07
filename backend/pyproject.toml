@@ -24,6 +24,7 @@ dependencies = [
 dev = [
     "pytest>=8.3.0,<9.0",
     "pytest-asyncio>=0.24.0,<1.0",
+    "pyyaml>=6.0,<7.0",
     "ruff>=0.6.0,<1.0",
 ]
 
@@ -35,6 +36,11 @@ include = ["app*"]
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+addopts = "-m 'not integration and not live'"
+markers = [
+    "integration: needs a throwaway Postgres (docker-compose.test.yml); run with pytest -m integration",
+    "live: hits real career sites, never run by default or in CI; run with pytest -m live",
+]
 
 [tool.ruff]
 target-version = "py311"
