@@ -2,7 +2,10 @@
 # HydraJob Job Search Configurations (Phase 5 Seed)
 # ==============================================================================
 # Initial search profiles aligned with an IIT Jodhpur B.Tech CSE (2027) profile
-# targeting Data Science, Machine Learning, LLM/NLP, and Software roles.
+# targeting five title families, in order of preference: Machine Learning Engineer, AI Engineer,
+# Software Engineer, Data Analyst and Data Scientist (with their close variants). India only:
+# onsite, hybrid and remote-within-India all count. Do not add a bare "Remote" location, it also
+# matches "Remote - US" (the scorer caps those as abroad anyway).
 #
 # Can be seeded via:
 #   python scripts/seed_initial_data.py --apply
@@ -19,21 +22,18 @@ preferences:
     allow_unknown_fields: true
 
 searches:
-  - name: "ML / AI & LLM Engineering (New Grad / 2027)"
+  - name: "Machine Learning Engineer (New Grad / 2027)"
     keywords:
       - "machine learning"
       - "deep learning"
       - "NLP"
-      - "LLM"
-      - "RAG"
       - "PyTorch"
       - "computer vision"
+      - "MLOps"
     roles:
       - "Machine Learning Engineer"
-      - "AI Engineer"
+      - "ML Engineer"
       - "Applied Scientist"
-      - "NLP Engineer"
-      - "Research Engineer"
     categories:
       - "AI"
       - "Technology"
@@ -41,10 +41,11 @@ searches:
       - "Bengaluru"
       - "Hyderabad"
       - "Pune"
+      - "Mumbai"
       - "Gurgaon"
       - "Noida"
+      - "Delhi"
       - "India"
-      - "Remote"
     remote_preference: "ANY"
     employment_types:
       - "FULL_TIME"
@@ -55,36 +56,38 @@ searches:
     min_match_score: 70
     filters:
       exclude_keywords:
-        - "Senior Staff"
+        - "Senior"
+        - "Staff"
         - "Principal"
         - "Director"
-        - "10+ years"
+        - "5+ years"
     is_active: true
 
-  - name: "Data Science & Applied Analytics (Entry Level)"
+  - name: "AI / GenAI Engineer (New Grad / 2027)"
     keywords:
-      - "data science"
-      - "SQL"
-      - "Python"
-      - "statistics"
-      - "machine learning"
-      - "experimentation"
+      - "LLM"
+      - "RAG"
+      - "generative AI"
+      - "fine-tuning"
+      - "vLLM"
+      - "agents"
     roles:
-      - "Data Scientist"
-      - "Applied Data Scientist"
-      - "Quantitative Analyst"
+      - "AI Engineer"
+      - "GenAI Engineer"
+      - "Generative AI Engineer"
+      - "LLM Engineer"
     categories:
-      - "Technology"
       - "AI"
-      - "Quantitative Finance"
+      - "Technology"
     locations:
       - "Bengaluru"
       - "Hyderabad"
+      - "Pune"
       - "Mumbai"
       - "Gurgaon"
       - "Noida"
+      - "Delhi"
       - "India"
-      - "Remote"
     remote_preference: "ANY"
     employment_types:
       - "FULL_TIME"
@@ -92,37 +95,41 @@ searches:
     experience_level: "New Grad / Entry Level"
     included_companies: []
     excluded_companies: []
-    min_match_score: 65
+    min_match_score: 70
     filters:
       exclude_keywords:
+        - "Senior"
         - "Staff"
         - "Principal"
-        - "8+ years"
+        - "Director"
+        - "5+ years"
     is_active: true
 
-  - name: "Software & Systems Engineering (Python / C++)"
+  - name: "Software Engineer (SDE / Developer)"
     keywords:
       - "Python"
       - "C++"
-      - "distributed systems"
+      - "TypeScript"
       - "backend"
-      - "systems"
+      - "distributed systems"
       - "algorithms"
     roles:
       - "Software Engineer"
+      - "SDE"
+      - "Software Developer"
       - "Software Development Engineer"
-      - "Systems Engineer"
-      - "Quantitative Developer"
     categories:
       - "Technology"
       - "Quantitative Finance"
     locations:
       - "Bengaluru"
       - "Hyderabad"
+      - "Pune"
       - "Mumbai"
       - "Gurgaon"
+      - "Noida"
+      - "Delhi"
       - "India"
-      - "Remote"
     remote_preference: "ANY"
     employment_types:
       - "FULL_TIME"
@@ -136,34 +143,117 @@ searches:
         - "Senior"
         - "Staff"
         - "Principal"
+        - "Director"
         - "5+ years"
     is_active: true
 
-  - name: "AI / ML & Quant Internships (2026-2027)"
+  - name: "Data Analyst (Entry Level)"
     keywords:
-      - "intern"
-      - "internship"
-      - "machine learning"
-      - "data science"
-      - "quantitative"
-      - "software"
+      - "SQL"
+      - "Python"
+      - "dashboards"
+      - "analytics"
+      - "statistics"
+      - "experimentation"
     roles:
-      - "Machine Learning Intern"
-      - "Data Science Intern"
-      - "Software Engineering Intern"
-      - "Quantitative Research Intern"
-      - "AI Research Intern"
+      - "Data Analyst"
+    categories:
+      - "Technology"
+      - "AI"
+    locations:
+      - "Bengaluru"
+      - "Hyderabad"
+      - "Pune"
+      - "Mumbai"
+      - "Gurgaon"
+      - "Noida"
+      - "Delhi"
+      - "India"
+    remote_preference: "ANY"
+    employment_types:
+      - "FULL_TIME"
+    graduation_year: 2027
+    experience_level: "New Grad / Entry Level"
+    included_companies: []
+    excluded_companies: []
+    min_match_score: 65
+    filters:
+      exclude_keywords:
+        - "Senior"
+        - "Staff"
+        - "Principal"
+        - "Director"
+        - "5+ years"
+    is_active: true
+
+  - name: "Data Scientist & Data Engineer (Entry Level)"
+    keywords:
+      - "data science"
+      - "SQL"
+      - "Python"
+      - "statistics"
+      - "machine learning"
+      - "pipelines"
+    roles:
+      - "Data Scientist"
+      - "Applied Data Scientist"
+      - "Data Engineer"
     categories:
       - "Technology"
       - "AI"
       - "Quantitative Finance"
     locations:
-      - "India"
       - "Bengaluru"
       - "Hyderabad"
+      - "Pune"
       - "Mumbai"
       - "Gurgaon"
-      - "Remote"
+      - "Noida"
+      - "Delhi"
+      - "India"
+    remote_preference: "ANY"
+    employment_types:
+      - "FULL_TIME"
+    graduation_year: 2027
+    experience_level: "New Grad / Entry Level"
+    included_companies: []
+    excluded_companies: []
+    min_match_score: 65
+    filters:
+      exclude_keywords:
+        - "Senior"
+        - "Staff"
+        - "Principal"
+        - "Director"
+        - "5+ years"
+    is_active: true
+
+  - name: "Internships: ML, AI, Software and Data (2026-2027)"
+    keywords:
+      - "intern"
+      - "internship"
+      - "machine learning"
+      - "AI"
+      - "software"
+      - "data"
+    roles:
+      - "Machine Learning Intern"
+      - "AI Intern"
+      - "Software Engineering Intern"
+      - "Data Science Intern"
+      - "Data Analyst Intern"
+    categories:
+      - "Technology"
+      - "AI"
+    locations:
+      - "Bengaluru"
+      - "Hyderabad"
+      - "Pune"
+      - "Mumbai"
+      - "Gurgaon"
+      - "Noida"
+      - "Delhi"
+      - "India"
     remote_preference: "ANY"
     employment_types:
       - "INTERNSHIP"
