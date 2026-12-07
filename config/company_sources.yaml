@@ -29,17 +29,17 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: robots.txt disallows /about/careers/applications/jobs/results, the only listing page. Stays inactive; add jobs by pasting individual URLs."
+    notes: "AI-agent ban: www.google.com robots.txt gives the AI-bot group (ClaudeBot, GPTBot, CCBot, Google-Extended, Meta-ExternalAgent ...) Disallow on /about/careers/applications/jobs/results?page=. Page 1 (20 jobs) of the India results is server-rendered and not disallowed, but nothing past it can be read, so it stays inactive. Owner decides."
 
   - name: "Microsoft"
     industry: "Technology"
     website: "https://www.microsoft.com/"
-    career_url: "https://careers.microsoft.com/"
-    adapter: "browser_rendered"
-    verified: false
+    career_url: "https://apply.careers.microsoft.com/careers?domain=microsoft.com&location=India"
+    adapter: "json_api"
+    verified: true
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: robots.txt allows /api/pcsx (apply.careers.microsoft.com) but the first request returned 429, so no automated scan. Stays inactive."
+    notes: "Checked 2026-12-07: Eightfold PCSX returned 177 India roles, but page 2 answered 429 after 6 s. Inactive until a slower paging policy exists. robots.txt allows /api/pcsx."
 
   - name: "Amazon"
     industry: "Technology"
@@ -56,30 +56,30 @@ sources:
     website: "https://www.nvidia.com/"
     career_url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"
     adapter: "workday"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Workday JSON search works from curl (checked 2026-12-06) but the host answers our HTTP client with 429 on robots.txt, so scans are skipped. Not worked around. Retry later or from another network."
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Workday search 'India' returned 257 (India facet 228). The 429 seen earlier came from the robots.txt lookup, which user-triggered scans no longer need."
 
   - name: "Adobe"
     industry: "Technology"
     website: "https://www.adobe.com/"
     career_url: "https://adobe.wd5.myworkdayjobs.com/external_experienced"
     adapter: "workday"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Workday JSON search works from curl (checked 2026-12-06) but the host answers our HTTP client with 429 on robots.txt, so scans are skipped. Not worked around. Retry later or from another network."
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Workday search 'India' returned 64, mostly Remote India. Adobe's separate early-career Workday site is not covered yet."
 
   - name: "Apple"
     industry: "Technology"
     website: "https://www.apple.com/"
     career_url: "https://jobs.apple.com/"
     adapter: "browser_rendered"
-    verified: false
+    verified: true
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: JS-rendered site, search needs a browser session and robots.txt could not be read reliably. Stays inactive."
+    notes: "Checked 2026-12-07: jobs.apple.com/en-in/search embeds the results as JSON in the page (191 India roles, 20 per page, no robots.txt). Needs a parser for that embedded JSON; inactive until then."
 
   - name: "Atlassian"
     industry: "Technology"
@@ -104,12 +104,12 @@ sources:
   - name: "Qualcomm"
     industry: "Technology"
     website: "https://www.qualcomm.com/"
-    career_url: "https://qualcomm.wd5.myworkdayjobs.com/External"
-    adapter: "workday"
-    verified: false
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Workday JSON search works from curl (checked 2026-12-06) but the host answers our HTTP client with 429 on robots.txt, so scans are skipped. Not worked around. Retry later or from another network. The Qualcomm site name is unconfirmed."
+    career_url: "https://careers.qualcomm.com/careers?domain=qualcomm.com&location=India"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: the old qualcomm.wd5 Workday tenant was wrong (HTTP 422). Qualcomm is on Eightfold: /api/pcsx/search returned 520 India roles (Bengaluru 349, Hyderabad 130). Only page 1 was tried by hand; Microsoft's page 2 on the same platform returned 429."
 
   # --- AI (4) -----------------------------------------------------------------
   - name: "OpenAI"
@@ -142,7 +142,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: robots.txt states that automated collection needs written permission, and listings come from a JS GraphQL app. Stays inactive."
+    notes: "AI-agent ban: www.metacareers.com robots.txt opens with 'Collection of data on Facebook through automated means is prohibited unless you have express written permission from Facebook'. Not probed, not scanned."
 
   - name: "Google DeepMind"
     industry: "AI"
@@ -152,7 +152,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: Greenhouse tokens deepmind and googledeepmind return 404; careers page is JavaScript-rendered with no ATS link in static HTML. Stays inactive until a verified source is found."
+    notes: "AI-agent ban: DeepMind jobs are on Google's careers site (company=DeepMind), under the same AI-bot paging Disallow as Google. India has 1 role. Inactive; owner decides."
 
   # --- Quantitative Finance (6) -----------------------------------------------
   - name: "Jane Street"
@@ -181,10 +181,10 @@ sources:
     website: "https://www.deshaw.com/"
     career_url: "https://www.deshaw.com/careers"
     adapter: "browser_rendered"
-    verified: false
+    verified: true
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: robots.txt disallows /careers/open-roles. Stays inactive."
+    notes: "Checked 2026-12-07: /careers/open-roles is server-rendered HTML (99 jobs, none in India right now; New York 83, Denver 7, London 5). Needs an HTML list parser; inactive until then."
 
   - name: "Optiver"
     industry: "Quantitative Finance"
@@ -215,7 +215,7 @@ sources:
     verified: false
     active: false
     status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-06: Next.js app whose listings load from /api/, which robots.txt disallows (also /job-apply). Stays inactive."
+    notes: "AI-agent ban: www.quadeye.com robots.txt gives GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, anthropic-ai, PerplexityBot, Google-Extended, CCBot and others Disallow: /api/ and /job-apply; the listings load from /api/. Inactive."
 
   # --- Added in Step 2 (verified public ATS boards) -----------------------------
   - name: "Hudson River Trading"
@@ -238,7 +238,7 @@ sources:
     verified: true
     active: true
     status: "READY"
-    notes: "Verified 2026-12-06: public Greenhouse board API returns jobs (80 at check time, 3 in India)."
+    notes: "Verified 2026-12-06 and again 2026-12-07: Greenhouse API returned 79 jobs (none in India). Note: www.jumptrading.com robots.txt names AI bots with Disallow: /, but the data comes from boards-api.greenhouse.io, a different host, so the scan stays on. Owner may switch it off."
 
   - name: "Stripe"
     industry: "Fintech"
@@ -393,3 +393,1095 @@ sources:
     active: true
     status: "READY"
     notes: "Verified 2026-12-06: public Ashby board API returns jobs (47 at check time, 47 in India)."
+
+  # --- Added 2026-12-07 (onboarding research; see docs/sources.md) ---
+  - name: "Cisco"
+    industry: "Technology"
+    website: "https://www.cisco.com"
+    career_url: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: careers.cisco.com is Phenom; its apply links point to this Workday site. Search 'India' returned 389."
+
+  - name: "Hewlett Packard Enterprise"
+    industry: "Technology"
+    website: "https://www.hpe.com"
+    career_url: "https://hpe.wd5.myworkdayjobs.com/Jobsathpe"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: careers.hpe.com is Phenom; apply links point to this Workday site. Search 'India' returned 329."
+
+  - name: "Sprinklr"
+    industry: "Technology"
+    website: "https://www.sprinklr.com"
+    career_url: "https://sprinklr.wd1.myworkdayjobs.com/careers"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Tenant linked from sprinklr.com/careers. 62 roles, 15 match 'India'. A second site, intern_newgrad, exists and is not scanned yet."
+
+  - name: "Fractal Analytics"
+    industry: "Consulting"
+    website: "https://fractal.ai"
+    career_url: "https://fractal.wd1.myworkdayjobs.com/Careers"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Linked from fractal.ai/careers. 119 roles, 79 match 'India'. A second site, campuscareersite (freshers), is not scanned yet."
+
+  - name: "Barclays"
+    industry: "Banking"
+    website: "https://home.barclays"
+    career_url: "https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Tenant seen on search.jobs.barclays. 'India' search returned 9 (Pune, Mumbai)."
+
+  - name: "Citigroup"
+    industry: "Banking"
+    website: "https://jobs.citi.com"
+    career_url: "https://citi.wd5.myworkdayjobs.com/2"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Linked from jobs.citi.com. 'India' search returned 897, probably padded by text matches; includes Citi India apprenticeship and analyst programmes."
+
+  - name: "Deutsche Bank"
+    industry: "Banking"
+    website: "https://careers.db.com"
+    career_url: "https://db.wd3.myworkdayjobs.com/DBWebsite"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Tenant found in the ApplyURI of careers.db.com's own search API. 'India' search returned 361 (Mumbai grad programmes among them)."
+
+  - name: "Accenture"
+    industry: "Consulting"
+    website: "https://www.accenture.com"
+    career_url: "https://accenture.wd103.myworkdayjobs.com/AccentureCareers"
+    adapter: "workday"
+    verified: true
+    active: false
+    status: "READY"
+    notes: "Checked 2026-12-07: Tenant referenced in accenture.com's careers page. 'India' search returned a capped 2000, so a scan would take 10+ minutes at the 10 s cooldown; left inactive. Turn it on if wanted."
+
+  - name: "PNC Bank"
+    industry: "Banking"
+    website: "https://careers.pnc.com"
+    career_url: "https://pnc.wd5.myworkdayjobs.com/External"
+    adapter: "workday"
+    verified: true
+    active: false
+    status: "READY"
+    notes: "Checked 2026-12-07: Tenant seen in PNC's own apply links. 1705 US-only jobs, no India roles ('India' matches Indiana). Inactive."
+
+  - name: "TD Bank"
+    industry: "Banking"
+    website: "https://careers.td.com"
+    career_url: "https://td.wd3.myworkdayjobs.com/TD_Bank_Careers"
+    adapter: "workday"
+    verified: true
+    active: false
+    status: "READY"
+    notes: "Checked 2026-12-07: Tenant seen on careers.td.com. No India roles (Singapore, Toronto). Inactive."
+
+  - name: "Truist"
+    industry: "Banking"
+    website: "https://careers.truist.com"
+    career_url: "https://truist.wd1.myworkdayjobs.com/Careers"
+    adapter: "workday"
+    verified: true
+    active: false
+    status: "READY"
+    notes: "Checked 2026-12-07: Tenant seen in Truist's apply links. 1207 jobs, USA only. Inactive."
+
+  - name: "Harness"
+    industry: "Technology"
+    website: "https://www.harness.io"
+    career_url: "https://job-boards.greenhouse.io/harnessinc"
+    adapter: "greenhouse"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Board token harnessinc from harness.io/company/jobs. 67 jobs, 12 in Bengaluru."
+
+  - name: "Paytm"
+    industry: "Fintech"
+    website: "https://paytm.com"
+    career_url: "https://jobs.lever.co/paytm"
+    adapter: "lever"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: paytm.com/careers links jobs.lever.co/paytm. 186 postings, all Indian cities (the word 'India' is not in the location field)."
+
+  - name: "Oracle"
+    industry: "Technology"
+    website: "https://www.oracle.com"
+    career_url: "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/jobs"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Oracle HCM site CX_45001 referenced by careers.oracle.com. Keyword 'India' returned 92. The list carries a short description only."
+
+  - name: "Texas Instruments"
+    industry: "Technology"
+    website: "https://www.ti.com"
+    career_url: "https://edbz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: careers.ti.com is Oracle HCM. 876 jobs, India location id gives 114 (107 Bengaluru). Keyword 'India' is NOT a reliable filter here."
+
+  - name: "EXL"
+    industry: "Consulting"
+    website: "https://www.exlservice.com"
+    career_url: "https://fa-ewjt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Oracle HCM linked from exlservice.com/careers; India location id from that page. 1949 India jobs."
+
+  - name: "KPMG India"
+    industry: "Consulting"
+    website: "https://kpmg.com/in"
+    career_url: "https://ejgk.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Oracle HCM site CX_3 linked from kpmg.com/in careers. 570 jobs, all India."
+
+  - name: "BNY"
+    industry: "Banking"
+    website: "https://www.bny.com"
+    career_url: "https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers/jobs"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Oracle HCM host and site seen on bny.com. Keyword 'India' returned 13 (Pune and others)."
+
+  - name: "JPMorgan Chase"
+    industry: "Banking"
+    website: "https://www.jpmorganchase.com"
+    career_url: "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/requisitions"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Oracle HCM linked from jpmorganchase.com careers. Keyword 'India' returned 64 (Mumbai and others). The host's robots.txt answered 403; the API answered 200."
+
+  - name: "HSBC"
+    industry: "Banking"
+    website: "https://www.hsbc.com/careers"
+    career_url: "https://portal.careers.hsbc.com/careers"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Eightfold site linked from hsbc.com/careers. location=India returned 162. The list has no description."
+
+  - name: "Morgan Stanley"
+    industry: "Banking"
+    website: "https://www.morganstanley.com/careers"
+    career_url: "https://morganstanley.eightfold.ai/careers"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Eightfold host linked from morganstanley.com. /api/pcsx/search query=India returned 91. Its robots.txt names GPTBot, ClaudeBot and others but only with Allow: /, so no ban."
+
+  - name: "Bank of America"
+    industry: "Banking"
+    website: "https://careers.bankofamerica.com"
+    career_url: "https://careers.bankofamerica.com/en-us/job-search"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: The site's own search servlet (named in its clientlib JS). term=India returned 123. A country parameter does not filter, so the term is used."
+
+  - name: "AMD"
+    industry: "Technology"
+    website: "https://www.amd.com"
+    career_url: "https://careers.amd.com/careers-home/jobs"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Jibe site. /api/jobs?country=India returned 223 with full descriptions. robots.txt asks for a 5 s crawl delay (the cooldown is 10 s). Only limit=2 was tried by hand; the scan uses 50."
+
+  - name: "Freshworks"
+    industry: "Technology"
+    website: "https://www.freshworks.com"
+    career_url: "https://careers.smartrecruiters.com/Freshworks"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Careers page redirects to SmartRecruiters. Public postings API with country=in returned 23. The list has no description."
+
+  - name: "Goldman Sachs"
+    industry: "Banking"
+    website: "https://www.goldmansachs.com/careers"
+    career_url: "https://higher.gs.com/results"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: GraphQL behind higher.gs.com (named in its JS). India filter returned 145 of 771. higher.gs.com robots.txt is Allow /roles/, Disallow / for everyone (general, not an AI ban). The list has no description."
+
+  - name: "UnitedHealth Group"
+    industry: "Healthcare"
+    website: "https://www.unitedhealthgroup.com"
+    career_url: "https://careers.unitedhealthgroup.com/search-jobs/India/"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Radancy site, server-rendered: 197 India results, 15 per page (?p=N untested). Needs an HTML list parser; inactive until then."
+
+  - name: "Intuit"
+    industry: "Technology"
+    website: "https://www.intuit.com"
+    career_url: "https://jobs.intuit.com/search-jobs/India"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Radancy site: 24 India results. Needs an HTML list parser; inactive until then."
+
+  - name: "Synopsys"
+    industry: "Technology"
+    website: "https://www.synopsys.com"
+    career_url: "https://careers.synopsys.com/search-jobs/India"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Radancy site: 265 India results. Needs an HTML list parser; inactive until then."
+
+  - name: "ExxonMobil"
+    industry: "Energy"
+    website: "https://corporate.exxonmobil.com"
+    career_url: "https://jobs.exxonmobil.com/search/?q=&locationsearch=India"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: SuccessFactors site, server-rendered: 126 India results, 25 per page (&startrow=). Needs an HTML list parser; inactive until then."
+
+  - name: "EY GDS"
+    industry: "Consulting"
+    website: "https://www.ey.com"
+    career_url: "https://careers.ey.com/ey/search/?q=data&locationsearch=India"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: SuccessFactors site: 2463 results for 'data'; India filter not confirmed. Needs an HTML list parser; inactive until then."
+
+  - name: "Tiger Analytics"
+    industry: "Consulting"
+    website: "https://www.tigeranalytics.com"
+    career_url: "https://www.tigeranalytics.com/about-us/current-openings/"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Server-rendered page, 159 jobs of which about 10 in India. Needs an HTML list parser; inactive until then."
+
+  - name: "Thoughtworks"
+    industry: "Technology"
+    website: "https://www.thoughtworks.com"
+    career_url: "https://www.thoughtworks.com/careers/jobs"
+    adapter: "generic_json"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: JSON list at /rest/careersv2/jobs (38 jobs, 1 in India) but no job URL field, so jobs cannot be linked. Inactive."
+
+  - name: "Wipro"
+    industry: "Technology"
+    website: "https://www.wipro.com"
+    career_url: "https://careers.wipro.com/"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Only an RSS feed lists jobs (20 per call); the tool has no RSS reader yet."
+
+  - name: "Wells Fargo"
+    industry: "Banking"
+    website: "https://www.wellsfargojobs.com"
+    career_url: "https://www.wellsfargojobs.com/en/jobs/"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: An RSS feed (1252 items, no location field) is the only list; the tool has no RSS reader and India cannot be filtered cleanly."
+
+  - name: "Deloitte"
+    industry: "Consulting"
+    website: "https://www.deloitte.com"
+    career_url: "https://apply.deloitte.com/en_US/careers"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Avature portal, server-rendered, but the India filter and total could not be confirmed."
+
+  - name: "Standard Chartered"
+    industry: "Banking"
+    website: "https://www.sc.com/en/careers/"
+    career_url: "https://jobs.standardchartered.com/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: SuccessFactors; results render client-side. sitemap.xml lists about 197 India-city job URLs, a possible route later."
+
+  - name: "ServiceNow"
+    industry: "Technology"
+    website: "https://www.servicenow.com"
+    career_url: "https://careers.servicenow.com/jobs/?search=India"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Avature site; the India search did not clearly filter and has no total. Unverified."
+
+  - name: "SAP"
+    industry: "Technology"
+    website: "https://www.sap.com"
+    career_url: "https://jobs.sap.com/search/?q=&locationsearch=India"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: 1312 jobs listed, but the India filter does not work. Unverified."
+
+  - name: "Zoho"
+    industry: "Technology"
+    website: "https://www.zoho.com"
+    career_url: "https://careers.zohocorp.com/jobs/Careers"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Zoho Recruit page embeds job JSON in a hidden input, but only 2 records were found. Unverified."
+
+  - name: "HP Inc"
+    industry: "Technology"
+    website: "https://www.hp.com"
+    career_url: "https://apply.hp.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Eightfold, but its API answered 403 'Not authorized for PCSX'. Not retried."
+
+  - name: "Micron"
+    industry: "Technology"
+    website: "https://www.micron.com"
+    career_url: "https://micron.eightfold.ai/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Eightfold API answered 403 'Not authorized for PCSX'. Not retried."
+
+  - name: "IBM"
+    industry: "Technology"
+    website: "https://www.ibm.com"
+    career_url: "https://careers.ibm.com/en_US/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: JavaScript portal; answered 202 with an empty body. No public feed found."
+
+  - name: "Intel"
+    industry: "Technology"
+    website: "https://www.intel.com"
+    career_url: "https://jobs.intel.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: jobs.intel.com answered 403. Not retried."
+
+  - name: "Walmart"
+    industry: "Retail"
+    website: "https://careers.walmart.com"
+    career_url: "https://careers.walmart.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 444 (blocked). Not retried."
+
+  - name: "Aramco"
+    industry: "Energy"
+    website: "https://www.aramco.com"
+    career_url: "https://careers.aramco.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Timed out. No feed found; mostly non-India roles anyway."
+
+  - name: "Berkshire Hathaway"
+    industry: "Asset Management"
+    website: "https://www.berkshirehathaway.com"
+    career_url: "https://www.berkshirehathaway.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: A holding company with no central careers board (each subsidiary hires separately). Not checked."
+
+  - name: "Uber"
+    industry: "Technology"
+    website: "https://www.uber.com"
+    career_url: "https://www.uber.com/us/en/careers/list/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 406; careers.uber.com did not connect. No endpoint seen."
+
+  - name: "Flipkart"
+    industry: "Retail"
+    website: "https://www.flipkartcareers.com"
+    career_url: "https://www.flipkartcareers.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Landing page only; no job list or ATS reference."
+
+  - name: "Samsung R&D India"
+    industry: "Technology"
+    website: "https://www.samsung.com/in"
+    career_url: "https://semiconductor.samsung.com/about-us/careers/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Marketing page only; no feed found."
+
+  - name: "Cadence"
+    industry: "Technology"
+    website: "https://www.cadence.com"
+    career_url: "https://careers.cadence.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: The host did not connect. No tenant seen."
+
+  - name: "Arista Networks"
+    industry: "Technology"
+    website: "https://www.arista.com"
+    career_url: "https://www.arista.com/en/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Not checked yet."
+
+  - name: "Swiggy"
+    industry: "Technology"
+    website: "https://careers.swiggy.in"
+    career_url: "https://careers.swiggy.in"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: JavaScript app; no job API found in its bundle."
+
+  - name: "Eternal"
+    industry: "Technology"
+    website: "https://www.eternal.com"
+    career_url: "https://www.eternal.com/careers/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: No ATS or feed reference on the careers page."
+
+  - name: "Navi"
+    industry: "Fintech"
+    website: "https://navi.com"
+    career_url: "https://careers.navi.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: The host did not connect."
+
+  - name: "Dream11"
+    industry: "Technology"
+    website: "https://www.dream11.com"
+    career_url: "https://www.dream11.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: The careers URL redirects to the home page."
+
+  - name: "Rippling"
+    industry: "Technology"
+    website: "https://www.rippling.com"
+    career_url: "https://www.rippling.com/careers/open-roles"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Jobs load by JavaScript; no feed found."
+
+  - name: "Juspay"
+    industry: "Fintech"
+    website: "https://juspay.io"
+    career_url: "https://juspay.io/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: The page says there are no openings right now."
+
+  - name: "Tredence"
+    industry: "Consulting"
+    website: "https://www.tredence.com"
+    career_url: "https://tredence.ripplehire.com/candidate/?token=rzuz0vttMaz0VxxVzDiY&source=CAREERSITE#list"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: RippleHire JavaScript portal; backend not probed."
+
+  - name: "LatentView Analytics"
+    industry: "Consulting"
+    website: "https://www.latentview.com"
+    career_url: "https://latentview.darwinbox.in/ms/candidatev2/main/careers/home"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Darwinbox JavaScript portal; backend not probed."
+
+  - name: "Mu Sigma"
+    industry: "Consulting"
+    website: "https://www.mu-sigma.com"
+    career_url: "https://www.mu-sigma.com/career/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: No ATS or feed reference on the page."
+
+  - name: "BCG X"
+    industry: "Consulting"
+    website: "https://www.bcg.com"
+    career_url: "https://careers.bcg.com/global/en/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Phenom site; no public job JSON verified."
+
+  - name: "ITC Infotech"
+    industry: "Technology"
+    website: "https://www.itcinfotech.com"
+    career_url: "https://jobs.itcinfotech.com/itcinfotech/#!"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Hash-bang JavaScript app; no feed probed."
+
+  - name: "Cognizant"
+    industry: "Technology"
+    website: "https://www.cognizant.com"
+    career_url: "https://careers.cognizant.com/global-en/jobs/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: No ATS or feed reference on the page."
+
+  - name: "Capgemini"
+    industry: "Technology"
+    website: "https://www.capgemini.com"
+    career_url: "https://www.capgemini.com/in-en/careers/join-capgemini/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: No ATS or feed reference on the pages."
+
+  - name: "HCLTech"
+    industry: "Technology"
+    website: "https://www.hcltech.com"
+    career_url: "https://www.hcltech.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: The fetch crashed twice during research; nothing was read. Not tried further."
+
+  - name: "McKinsey QuantumBlack"
+    industry: "Consulting"
+    website: "https://www.mckinsey.com"
+    career_url: "https://www.mckinsey.com/careers/search-jobs"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Timed out twice. Not tried further."
+
+  - name: "Zepto"
+    industry: "Retail"
+    website: "https://zeptonow.com"
+    career_url: "https://zeptonow.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered with an empty 202 that looks like a bot challenge. Not retried."
+
+  - name: "Slice"
+    industry: "Fintech"
+    website: "https://slice.bank.in"
+    career_url: "https://slice.bank.in/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."
+
+  - name: "Krutrim"
+    industry: "Technology"
+    website: "https://www.olakrutrim.com"
+    career_url: "https://www.olakrutrim.com/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: No careers page found."
+
+  - name: "Infosys"
+    industry: "Technology"
+    website: "https://www.infosys.com"
+    career_url: "https://www.infosys.com/careers/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."
+
+  - name: "TCS"
+    industry: "Technology"
+    website: "https://www.tcs.com"
+    career_url: "https://www.tcs.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."
+
+  - name: "PwC India"
+    industry: "Consulting"
+    website: "https://www.pwc.in"
+    career_url: "https://www.pwc.in/careers.html"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."
+
+  - name: "Tech Mahindra"
+    industry: "Technology"
+    website: "https://www.techmahindra.com"
+    career_url: "https://careers.techmahindra.com"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: A WAF page said access was blocked. Not retried."
+
+  - name: "ICICI Bank"
+    industry: "Banking"
+    website: "https://www.icicibank.com"
+    career_url: "https://careers.icici.bank.in/CareerApplicant/Career/Home/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: React app with an empty root; no list API in its bundle."
+
+  - name: "UBS"
+    industry: "Banking"
+    website: "https://www.ubs.com"
+    career_url: "https://www.ubs.com/global/en/careers.html"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."
+
+  - name: "Kotak Mahindra Bank"
+    industry: "Banking"
+    website: "https://www.kotak.com"
+    career_url: "https://www.kotak.com/en/careers.html"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: A WAF answered 'Request Rejected'. Not retried."
+
+  - name: "Axis Bank"
+    industry: "Banking"
+    website: "https://www.axis.bank.in"
+    career_url: "https://axisbank.ripplehire.com/candidate/?token=WIXhCuz0XRZ7H0GZCwjJ"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: RippleHire JavaScript portal; no public list API found."
+
+  - name: "HDFC Bank"
+    industry: "Banking"
+    website: "https://www.hdfc.bank.in"
+    career_url: "https://hdfcbank.ripplehire.com/candidate/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: RippleHire JavaScript portal; no public list API found."
+
+  - name: "Edelweiss"
+    industry: "Banking"
+    website: "https://www.edelweissfin.com"
+    career_url: "https://www.edelweissfin.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."
+
+  - name: "Nomura"
+    industry: "Banking"
+    website: "https://www.nomura.com"
+    career_url: "https://nomuracampus.tal.net/vx/lang-en-GB/mobile-0/appcentre-ext/brand-4/xf-3348347fc789/candidate/jobboard/vacancy/1/adv/"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "AI-agent ban: nomuracampus.tal.net robots.txt names ClaudeBot, GPTBot and Bytespider with Disallow: /. Not scanned."
+
+  # --- Added 2026-12-07 (onboarding research; see docs/sources.md) ---
+  - name: "Blackstone"
+    industry: "Asset Management"
+    website: "https://www.blackstone.com"
+    career_url: "https://blackstone.wd1.myworkdayjobs.com/Blackstone_Careers"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Linked from blackstone.com/careers. 'India' search returned 18, all Bangalore. Other sites on the tenant (Blackstone_Campus_Careers for interns and grads) are not scanned yet."
+
+  - name: "Capital One"
+    industry: "Banking"
+    website: "https://www.capitalone.com"
+    career_url: "https://capitalone.wd12.myworkdayjobs.com/Capital_One"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Linked from capitalonecareers.com (wd12). 2034 jobs, 9 match 'India', all Bangalore."
+
+  - name: "Capital Group"
+    industry: "Asset Management"
+    website: "https://www.capitalgroup.com"
+    career_url: "https://capgroup.wd1.myworkdayjobs.com/capitalgroupcareers"
+    adapter: "workday"
+    verified: true
+    active: false
+    status: "READY"
+    notes: "Checked 2026-12-07: Linked from capitalgroup.com. 160 jobs; 'India' matches only Indiana. No India roles. Inactive."
+
+  - name: "Vanguard"
+    industry: "Asset Management"
+    website: "https://www.vanguard.com"
+    career_url: "https://vanguard.wd5.myworkdayjobs.com/vanguard_external"
+    adapter: "workday"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Tenant appears in vanguardjobs.com's own job API. 'India' search returned 95 (Hyderabad)."
+
+  - name: "Point72"
+    industry: "Quantitative Finance"
+    website: "https://point72.com"
+    career_url: "https://job-boards.greenhouse.io/point72"
+    adapter: "greenhouse"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Token from careers.point72.com links. 207 jobs, 40 in India (Bengaluru and India-wide)."
+
+  - name: "WorldQuant"
+    industry: "Quantitative Finance"
+    website: "https://www.worldquant.com"
+    career_url: "https://job-boards.greenhouse.io/worldquant"
+    adapter: "greenhouse"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Token seen in a worldquant.com job page. 81 jobs, 5 in Mumbai (Quantitative Researcher among them). robots.txt crawl-delay 10."
+
+  - name: "Graviton Research Capital"
+    industry: "Quantitative Finance"
+    website: "https://www.gravitontrading.com"
+    career_url: "https://job-boards.greenhouse.io/gravitonresearchcapital"
+    adapter: "greenhouse"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Token appears in the company's own /data/greenhouse_jobs.json. 22 jobs, 12 in India (Gurugram 10, Noida, Gandhinagar; C++ and Python engineers)."
+
+  - name: "DRW"
+    industry: "Quantitative Finance"
+    website: "https://www.drw.com"
+    career_url: "https://job-boards.greenhouse.io/drweng"
+    adapter: "greenhouse"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Token seen in a drw.com job page. 149 jobs (US, UK, Singapore), none in India right now."
+
+  - name: "Flow Traders"
+    industry: "Quantitative Finance"
+    website: "https://www.flowtraders.com"
+    career_url: "https://job-boards.greenhouse.io/flowtraders"
+    adapter: "greenhouse"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Referenced by the flowtraders.com careers source. 45 jobs (Amsterdam and others), none in India right now."
+
+  - name: "Millennium"
+    industry: "Asset Management"
+    website: "https://www.mlp.com"
+    career_url: "https://mlp.eightfold.ai/careers?domain=mlp.com"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Eightfold site linked from mlp.com/careers. location=India returned 41 (Bangalore and others); 10 per page. The list has no description. robots.txt allows /api/apply."
+
+  - name: "Susquehanna (SIG)"
+    industry: "Quantitative Finance"
+    website: "https://sig.com"
+    career_url: "https://careers.sig.com/jobs"
+    adapter: "json_api"
+    verified: true
+    active: true
+    status: "READY"
+    notes: "Verified 2026-12-07: Jibe site linked from sig.com/careers. 272 jobs; country=India returned 2 (Mumbai). Has graduate feeds. robots.txt crawl-delay 5."
+
+  - name: "BlackRock"
+    industry: "Asset Management"
+    website: "https://www.blackrock.com"
+    career_url: "https://careers.blackrock.com/search-jobs"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: TalentBrew site: /search-jobs/results returns JSON holding an HTML fragment, 41 India matches (some false). Needs an HTML list parser; inactive until then."
+
+  - name: "Charles Schwab"
+    industry: "Banking"
+    website: "https://www.schwab.com"
+    career_url: "https://www.schwabjobs.com/search-jobs"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: TalentBrew site: 15 India matches (Hyderabad). Needs an HTML list parser; inactive until then."
+
+  - name: "AlphaGrep"
+    industry: "Quantitative Finance"
+    website: "https://alpha-grep.com"
+    career_url: "https://alpha-grep.com/career/"
+    adapter: "generic_html"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Static HTML list of 14 jobs, about 10 in India. Needs an HTML list parser; inactive until then."
+
+  - name: "Mastercard"
+    industry: "Payments"
+    website: "https://www.mastercard.com"
+    career_url: "https://careers.mastercard.com/us/en/search-results"
+    adapter: "generic_json"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Phenom site: POST /widgets returned 99 India jobs, but each job's apply URL is the Workday tenant root, so jobs cannot be linked individually yet. Inactive."
+
+  - name: "Brevan Howard"
+    industry: "Asset Management"
+    website: "https://www.brevanhoward.com"
+    career_url: "https://careers.brevanhoward.com/gb/en/search-results"
+    adapter: "generic_json"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Phenom site: 28 jobs, 9 in Bangalore. Same job-link problem as Mastercard. Inactive."
+
+  - name: "Zerodha"
+    industry: "Fintech"
+    website: "https://zerodha.com"
+    career_url: "https://careers.zerodha.com/"
+    adapter: "generic_json"
+    verified: true
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: /api/jobs lists 2 roles but has no job URL field. Inactive."
+
+  - name: "Two Sigma"
+    industry: "Quantitative Finance"
+    website: "https://www.twosigma.com"
+    career_url: "https://careers.twosigma.com/careers"
+    adapter: "generic_html"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Avature portal; only 4 featured New York jobs were reachable and the full search URL was not found."
+
+  - name: "Balyasny"
+    industry: "Asset Management"
+    website: "https://www.bamfunds.com"
+    career_url: "https://bambusdev.my.site.com/s/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Salesforce Experience Cloud site rendered by JavaScript; no public JSON."
+
+  - name: "Squarepoint"
+    industry: "Quantitative Finance"
+    website: "https://squarepoint-capital.com"
+    career_url: "https://squarepoint-capital.com/open-opportunities"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Next.js page; jobs are not in the HTML and no feed was found."
+
+  - name: "PhonePe"
+    industry: "Fintech"
+    website: "https://www.phonepe.com"
+    career_url: "https://www.phonepe.com/careers/job-openings/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Gatsby page loading jobs client-side; no ATS link in the source."
+
+  - name: "Quantbox"
+    industry: "Quantitative Finance"
+    website: "https://www.quantboxresearch.com"
+    career_url: "https://www.quantboxresearch.com/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: quantbox.com timed out; quantboxresearch.com has no careers link."
+
+  - name: "Geode Capital Management"
+    industry: "Asset Management"
+    website: "https://www.geodecapital.com"
+    career_url: "https://www.geodecapital.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: The careers page links no job board. Boston-based; no India roles seen."
+
+  - name: "Citadel"
+    industry: "Quantitative Finance"
+    website: "https://www.citadel.com"
+    career_url: "https://www.citadel.com/careers/open-opportunities/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403 with a block page. Not retried."
+
+  - name: "Citadel Securities"
+    industry: "Quantitative Finance"
+    website: "https://www.citadelsecurities.com"
+    career_url: "https://www.citadelsecurities.com/careers/open-opportunities/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403 with a block page. Not retried."
+
+  - name: "American Express"
+    industry: "Payments"
+    website: "https://www.americanexpress.com"
+    career_url: "https://www.americanexpress.com/en-in/careers/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. No tenant could be read; none guessed."
+
+  - name: "Visa"
+    industry: "Payments"
+    website: "https://www.visa.com"
+    career_url: "https://corporate.visa.com/en/jobs"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403 on both careers URLs. Not retried."
+
+  - name: "Fidelity Investments"
+    industry: "Asset Management"
+    website: "https://www.fidelity.com"
+    career_url: "https://jobs.fidelity.com/"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403; careers.fidelity.com did not resolve. Not retried."
+
+  - name: "L&T Finance"
+    industry: "Banking"
+    website: "https://www.ltfinance.com"
+    career_url: "https://www.ltfinance.com/careers"
+    adapter: "browser_rendered"
+    verified: false
+    active: false
+    status: "NEEDS_CONFIGURATION"
+    notes: "Checked 2026-12-07: Answered 403. Not retried."

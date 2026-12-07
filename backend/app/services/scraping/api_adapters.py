@@ -481,6 +481,39 @@ JSON_API_PROFILES.update(
             page_size=10,
             max_pages=60,
         ),
+        # Millennium: same older Eightfold apply API as HSBC.
+        "mlp.eightfold.ai": JsonApiProfile(
+            request_url=(
+                "https://mlp.eightfold.ai/api/apply/v2/jobs?domain=mlp.com"
+                "&location=India&start={offset}&num={limit}"
+            ),
+            fields=_fields(
+                id="id",
+                title="name",
+                url="canonicalPositionUrl",
+                location="location",
+                department="department",
+            ),
+            items_path="positions",
+            total_path="count",
+            page_size=10,
+            max_pages=30,
+        ),
+        # Susquehanna (Jibe, like AMD); robots.txt crawl-delay 5 (the cooldown is 10 s).
+        "careers.sig.com": JsonApiProfile(
+            request_url="https://careers.sig.com/api/jobs?country=India&page={page}&limit={limit}",
+            fields=_fields(
+                id="data.slug",
+                title="data.title",
+                url="data.apply_url",
+                location="data.full_location",
+                description="data.description",
+            ),
+            items_path="jobs",
+            total_path="totalCount",
+            page_size=50,
+            max_pages=10,
+        ),
         # Bank of America's own search servlet (the one its careers page calls).
         "careers.bankofamerica.com": JsonApiProfile(
             request_url=(
