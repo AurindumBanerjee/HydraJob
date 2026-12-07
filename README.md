@@ -40,11 +40,25 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
    docker compose exec backend python -m app.cli refresh
    docker compose exec backend python -m app.cli refresh --use-ollama --top 25
    ```
-   It scans active sources, runs saved searches, scores the jobs first seen since the last refresh and prints a ranked digest. The first run reports everything; later runs report only what is new, and the Jobs page marks those with `NEW`. `--since 2026-12-01` and `--all` look back without moving that marker.
+   It scans active sources, runs saved searches, scores the jobs first seen since the last refresh and prints a ranked digest. The first run reports everything; later runs report only what is new, and the Jobs page marks those with `NEW`. `--since 2026-12-01` and `--all` look back without moving that marker, and `--rescore` re-evaluates stored jobs after you tune the profile or the scoring rules.
 
    On Windows, `scripts/refresh.ps1` does the same and writes a markdown digest to `digests/YYYY-MM-DD.md` (starting and stopping the stack if needed). `scripts/backup.ps1` takes a database backup. [docs/scheduling_windows.md](docs/scheduling_windows.md) shows how to schedule both with Task Scheduler.
 
 Local endpoints (bound to `127.0.0.1`): dashboard `:8501`, API `:8000` (Swagger at `/docs`).
+
+---
+
+## Documentation
+
+| Doc | What is in it |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Topology, refresh flow, ingestion and evaluation pipeline, test layers |
+| [docs/scoring.md](docs/scoring.md) | Profile, target titles (Quant first), scoring rules and caps, the 20-posting check, Ollama comparison |
+| [docs/sources.md](docs/sources.md) | Source onboarding: adding and verifying a career page, the 25 active sources |
+| [docs/testing.md](docs/testing.md) | Unit, integration (throwaway Postgres) and live tests, CI |
+| [docs/scheduling_windows.md](docs/scheduling_windows.md) | Daily refresh and backup with Task Scheduler |
+| [docs/setup.md](docs/setup.md), [docs/database_schema.md](docs/database_schema.md) | Setup details, data model |
+| [CHANGELOG.md](CHANGELOG.md) | What v1.0.0 does and what is deferred to v2 |
 
 ---
 
@@ -69,8 +83,8 @@ backend/        FastAPI app, models, migrations, domain engines, refresh CLI (ap
 dashboard/      Streamlit UI and tests
 config/         company_sources.yaml, job_searches.yaml
 infra/          postgres-init scripts
-docs/           architecture, schema, setup, UI style guide
-figures/        architecture diagrams (topology SVG shows the v2 design)
+docs/           architecture, schema, setup, scoring, sources, testing, scheduling, UI style guide
+figures/        diagrams; system_topology.svg is v1 (local), system_topology_v2.svg is the planned AWS design
 deploy/aws/     v2: production compose override, Caddyfile, AWS deployment guide
 scripts/         refresh.ps1, backup.ps1, generate_secrets.py, seed_initial_data.py, verify_compose.py
 to_delete/      archived/superseded files (gitignored), incl. n8n workflows
@@ -80,13 +94,14 @@ to_delete/      archived/superseded files (gitignored), incl. n8n workflows
 
 ## Roadmap
 
-**v1 (local, in progress)**
+**v1.0.0 (local, done)**
 - [x] Backend, scoring, dedup, dashboard, tests
 - [x] Local-first stack with optional Ollama and a `refresh` CLI
-- [ ] Verify and activate real company sources (Greenhouse / Lever / Ashby first)
-- [ ] Playwright in the backend image for JavaScript-heavy career pages
-- [ ] Load real profile and resume
-- [ ] End-to-end run against live sites
+- [x] Verify and activate real company sources: 25 of 35 verified and active (Greenhouse, Lever, Ashby, Workday, Amazon, Atlassian, Jane Street, Optiver)
+- [x] Load real profile and resume; scoring tuned on 20 read postings (see [docs/scoring.md](docs/scoring.md))
+- [x] End-to-end run against live sites; daily digest, `--since` / `--all` / `--rescore`
+- [x] Unit, integration (throwaway Postgres) and live test layers, plus CI
+- [ ] Playwright in the backend image for JavaScript-heavy career pages (deferred; those sources stay inactive)
 
 **v2 (later)**
 - AWS EC2 deployment: `deploy/aws/` (compose override, Caddy HTTPS + Basic Auth, guide)
