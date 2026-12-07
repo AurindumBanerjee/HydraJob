@@ -178,3 +178,27 @@ def test_find_ai_agent_ban_names_the_agent_and_ignores_the_wildcard() -> None:
     assert find_ai_agent_ban("User-agent: *\nDisallow: /\n", "/jobs") is None
     reason = find_ai_agent_ban("User-agent: anthropic-ai\nDisallow: /\n", "/jobs")
     assert reason is not None and "anthropic-ai" in reason
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "statuses", "waits"),
+    [(None, [429, 200], [60.0]), ("90", [429, 429], [90.0]), ("3600", [429], [])],
+)
+async def test_a_429_is_retried_once_and_honours_retry_after(
+    retry_after: str | None, statuses: list[int], waits: list[float]
+) -> None:
+    headers = {"retry-after": retry_after} if retry_after else {}
+    replies = [
+        SafeFetchResult(url="u", final_url="u", status_code=s, headers=headers, text="")
+        for s in statuses
+    ]
+    sleep = AsyncMock()
+    with (
+        patch.object(polite, "check_robots", new=AsyncMock(return_value=None)),
+        patch.object(polite, "safe_fetch_url", new=AsyncMock(side_effect=replies)),
+        patch.object(polite, "get_rate_limiter", return_value=polite.DomainRateLimiter(default_cooldown_seconds=0)),
+        patch.object(polite.asyncio, "sleep", new=sleep),
+    ):
+        result = await polite_fetch("https://api.example.com/jobs")
+    assert result.status_code == statuses[-1]
+    assert [call.args[0] for call in sleep.await_args_list if call.args[0]] == waits

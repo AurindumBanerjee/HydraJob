@@ -6,9 +6,12 @@ user-initiated request, so it keeps using ``safe_fetch_url`` directly.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -231,6 +234,24 @@ async def _load_robots(origin: str) -> _RobotsEntry:
     return entry
 
 
+RETRY_429_SECONDS = 60.0
+MAX_RETRY_AFTER_SECONDS = 300.0
+
+
+def retry_after_seconds(headers: dict[str, str]) -> float | None:
+    """The ``Retry-After`` header in seconds (it may be a number or an HTTP date)."""
+    value = next((v for k, v in headers.items() if k.lower() == "retry-after"), "").strip()
+    if not value:
+        return None
+    if value.isdigit():
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+        return max(0.0, (when - datetime.now(when.tzinfo or UTC)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
 async def check_robots(url: str) -> float | None:
     """Apply the robots policy to ``url``; return the site's Crawl-delay, if it states one.
 
@@ -273,18 +294,32 @@ async def polite_fetch(
     method: str = "GET",
     json_body: Any = None,
 ) -> SafeFetchResult:
-    """Fetch ``url`` after a robots.txt check and a per-domain cooldown."""
+    """Fetch ``url`` after a robots.txt check and a per-domain cooldown.
+
+    A 429 is retried once, after ``RETRY_429_SECONDS`` or the site's ``Retry-After`` if that
+    is longer. A wait past ``MAX_RETRY_AFTER_SECONDS`` is not sat out: the 429 is returned.
+    """
     crawl_delay = await check_robots(url)
     limiter = get_rate_limiter()
     if crawl_delay is not None and crawl_delay > limiter.get_cooldown(url):
         limiter.set_domain_cooldown(url, crawl_delay)
 
-    async with limiter.acquire(url):
-        return await safe_fetch_url(
-            url,
-            timeout=timeout,
-            max_bytes=max_bytes,
-            headers={"User-Agent": USER_AGENT, "Accept": "application/json, text/html;q=0.9"},
-            method=method,
-            json_body=json_body,
-        )
+    async def fetch() -> SafeFetchResult:
+        async with limiter.acquire(url):
+            return await safe_fetch_url(
+                url,
+                timeout=timeout,
+                max_bytes=max_bytes,
+                headers={"User-Agent": USER_AGENT, "Accept": "application/json, text/html;q=0.9"},
+                method=method,
+                json_body=json_body,
+            )
+
+    result = await fetch()
+    if result.status_code != 429:
+        return result
+    wait = max(RETRY_429_SECONDS, retry_after_seconds(result.headers) or 0.0)
+    if wait > MAX_RETRY_AFTER_SECONDS:
+        return result
+    await asyncio.sleep(wait)
+    return await fetch()

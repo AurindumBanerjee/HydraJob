@@ -254,6 +254,7 @@ def render_markdown_digest(
     notes_dir: str = "",
     today: date | None = None,
     industries: dict[str, str] | None = None,
+    failing: list[str] | None = None,
 ) -> str:
     """The digest as a markdown document (what ``--format markdown`` writes).
 
@@ -342,7 +343,25 @@ def render_markdown_digest(
             error = (run.get("errors") or ["unknown error"])[0]
             out.append(f"- {run.get('label') or run.get('source_id')}: {_cell(str(error))}")
         out.append("")
+    if failing:
+        out += [f"## Failing repeatedly ({len(failing)})", ""]
+        out += [f"- {_cell(line)}" for line in failing] + [""]
     return "\n".join(out)
+
+
+REPEATED_FAILURES = 3
+
+
+def failing_sources(sources: list[dict[str, Any]], companies: dict[str, str]) -> list[str]:
+    """One line per source that has failed ``REPEATED_FAILURES`` or more scans in a row."""
+    bad = [s for s in sources if (s.get("consecutive_failures") or 0) >= REPEATED_FAILURES]
+    bad.sort(key=lambda s: -s["consecutive_failures"])
+    return [
+        f"{companies.get(s.get('company_id')) or s.get('career_url')}: "
+        f"{s['consecutive_failures']} failures in a row "
+        f"({(s.get('last_error') or 'unknown error')[:160]})"
+        for s in bad
+    ]
 
 
 def refresh(
@@ -408,6 +427,7 @@ def refresh(
         params: dict[str, Any] = (
             {"all": "true"} if cutoff is None else {"since": cutoff.isoformat()}
         )
+        failing = failing_sources(_all_items(client, "/sources"), companies)
         new_jobs = _all_items(client, "/discovery/new-jobs", **params)
         print(f"New jobs to evaluate: {len(new_jobs)}")
         scored = _evaluate_new_jobs(client, new_jobs, use_ollama, rescore=rescore)
@@ -421,6 +441,7 @@ def refresh(
                 top=top,
                 notes_dir=notes_dir,
                 industries=industries,
+                failing=failing,
             )
             target =Path(out) if out else Path("digests") / f"{date.today():%Y-%m-%d}.md"
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -433,6 +454,12 @@ def refresh(
             print("Failed sources (see dashboard > System Health):")
             for r in failed:
                 print(f"  {r.get('source_id')}: {(r.get('errors') or ['unknown'])[0]}")
+
+        if failing:
+            print("-" * 60)
+            print("Failing 3 or more scans in a row:")
+            for line in failing:
+                print(f"  {line}")
 
         # A run where every source failed learned nothing, so it must not move the cut-off.
         if not look_back and not skip_scan and not (runs and len(failed) == len(runs)):

@@ -265,3 +265,16 @@ def test_command_line_cutoffs_and_bad_arguments(
     with pytest.raises(SystemExit):
         _main_with_fake_api(monkeypatch, api, ["--since", "last tuesday"])
     assert "not a date" in capsys.readouterr().err
+
+
+def test_sources_failing_three_times_in_a_row_are_listed() -> None:
+    sources = [
+        {"company_id": "c2", "consecutive_failures": 3, "last_error": "HTTP 429"},
+        {"company_id": "c2", "consecutive_failures": 2, "last_error": "HTTP 500"},
+    ]
+    lines = cli.failing_sources(sources, {"c2": "Acme"})
+    assert lines == ["Acme: 3 failures in a row (HTTP 429)"]
+    text = cli.render_markdown_digest(
+        scored=[], companies={}, runs=[], since=None, top=5, failing=lines
+    )
+    assert "## Failing repeatedly (1)" in text and "Acme" in text
