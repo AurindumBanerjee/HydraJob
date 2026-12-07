@@ -155,3 +155,33 @@ def test_saved_searches_are_india_only_and_do_not_pull_foreign_remote_roles() ->
         assert "india" in locations, search["name"]
         assert "remote" not in locations, search["name"]  # bare "Remote" matches Remote - US
         assert not {"united states", "usa", "london", "singapore"} & set(locations)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Procurement & Logistics Analyst",
+        "Payments Analyst",
+        "Research Analyst (Equities)",
+        "Junior Analyst, Risk Management",
+        "Monetization Operations Analyst",
+        "Oracle Applications Functional Analyst",
+    ],
+)
+def test_analyst_alone_is_not_a_data_analyst(title: str) -> None:
+    result = _evaluate(title)
+    assert result.component_scores.role_relevance <= 30, title
+    assert result.recommendation == "LOW_RELEVANCE", title
+
+
+@pytest.mark.parametrize(
+    "title", ["Data Analyst", "Senior Data Analyst", "Data Analyst Intern", "Data Analyst II"]
+)
+def test_the_data_analyst_title_still_matches_with_other_words_around_it(title: str) -> None:
+    assert _evaluate(title).component_scores.role_relevance >= 85, title
+
+
+def test_quant_titles_get_only_the_technical_floor_not_a_title_match() -> None:
+    # Quant roles are not among the five target titles; they are technical enough to stay
+    # visible (floor) but do not score as a match.
+    assert _evaluate("Quantitative Analyst").component_scores.role_relevance <= 60

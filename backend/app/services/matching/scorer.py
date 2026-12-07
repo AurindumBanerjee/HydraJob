@@ -203,6 +203,9 @@ _GENERIC_TITLE_WORDS = frozenset(
         "of",
         "data",
         "research",
+        # "Analyst" alone is a finance, risk or procurement job as often as a data one. Only the
+        # whole title "Data Analyst" counts, so Payments Analyst and Quantitative Analyst do not.
+        "analyst",
     }
 )
 
