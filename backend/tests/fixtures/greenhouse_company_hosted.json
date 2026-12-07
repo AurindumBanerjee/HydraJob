@@ -1,0 +1,31 @@
+{
+  "jobs": [
+    {
+      "id": 7001001,
+      "internal_job_id": 31001,
+      "title": "Software Engineer, Core Server",
+      "absolute_url": "https://www.example-db.com/careers/job?gh_jid=7001001",
+      "location": {"name": "Gurugram, India"},
+      "updated_at": "2026-12-01T05:00:00Z",
+      "content": "&lt;p&gt;Work on the database server with C++ and distributed systems.&lt;/p&gt;"
+    },
+    {
+      "id": 7001002,
+      "internal_job_id": 31002,
+      "title": "Software Engineer, Core Server",
+      "absolute_url": "https://www.example-db.com/careers/job?gh_jid=7001002&utm_source=linkedin",
+      "location": {"name": "Bengaluru, India"},
+      "updated_at": "2026-12-02T05:00:00Z",
+      "content": "&lt;p&gt;Work on the database server with C++ and distributed systems.&lt;/p&gt;"
+    },
+    {
+      "id": 7001003,
+      "internal_job_id": 31003,
+      "title": "Technical Services Engineer",
+      "absolute_url": "https://www.example-db.com/careers/job/7001003?gh_jid=7001003",
+      "location": {"name": "Bengaluru, India"},
+      "updated_at": "2026-12-03T05:00:00Z",
+      "content": "&lt;p&gt;Support customers on MongoDB-style clusters.&lt;/p&gt;"
+    }
+  ]
+}
