@@ -248,3 +248,7 @@ backups/
 
 # Running project log kept for future chats (local only)
 context.md
+
+# Generated tracking files (python -m app.cli export)
+companies.txt
+roles.csv

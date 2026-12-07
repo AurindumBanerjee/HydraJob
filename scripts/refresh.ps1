@@ -81,6 +81,7 @@ if ($DryRun) {
     Write-Host "Python    : $Python"
     Write-Host "Command   : $Python $($cliArgs -join ' ')"
     Write-Host "Digest    : $out"
+    Write-Host "Exports   : $(Join-Path $repo 'companies.txt') and $(Join-Path $repo 'roles.csv')"
     Write-Host "Stack     : starts postgres and backend if $api/health does not answer, and stops them afterwards"
     exit 0
 }
@@ -109,6 +110,13 @@ try {
     try { & $Python @cliArgs; $code = $LASTEXITCODE } finally { Pop-Location }
     if ($code -ne 0) { throw "Refresh failed with exit code $code." }
     Write-Host "Digest: $out"
+
+    # companies.txt and roles.csv (git-ignored) in the repo root: every company and every active role.
+    Push-Location (Join-Path $repo 'backend')
+    try {
+        & $Python -m app.cli export --api $api --companies (Join-Path $repo 'companies.txt') --roles (Join-Path $repo 'roles.csv')
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Export of companies.txt and roles.csv failed; the digest is fine.' }
+    } finally { Pop-Location }
 }
 finally {
     Remove-Item -Path $lockFile -ErrorAction SilentlyContinue

@@ -30,6 +30,7 @@ from typing import Any
 
 import httpx
 
+from app.exports import render_companies_txt, role_row, write_roles_csv
 from app.services.matching.quant import is_quant_role
 from app.services.matching.scorer import LOCATION_CATEGORY_SCORES
 
@@ -441,6 +442,31 @@ def refresh(
     return 0
 
 
+def export_tracking(api: str, *, companies_path: Path, roles_path: Path, timeout: float) -> int:
+    """Write companies.txt and roles.csv from what the API holds (every active role)."""
+    with _client(api, timeout) as client:
+        companies = _all_items(client, "/companies")
+        sources = _all_items(client, "/sources")
+        jobs = _all_items(client, "/discovery/new-jobs", all="true")
+        names = {c["id"]: c.get("name", "") for c in companies}
+        counts: dict[str, int] = {}
+        rows = []
+        for index, job in enumerate(jobs, start=1):
+            if index % 1000 == 0:
+                print(f"  read {index}/{len(jobs)}", flush=True)
+            company_id = job["company_id"]
+            counts[company_id] = counts.get(company_id, 0) + 1
+            latest = _items(client, f"/jobs/{job['id']}/evaluations", limit=1)
+            rows.append(role_row(job, latest[0] if latest else None, names.get(company_id, "?")))
+    companies_path.write_text(
+        render_companies_txt(companies, sources, counts, f"{date.today():%Y-%m-%d}"),
+        encoding="utf-8",
+    )
+    written = write_roles_csv(roles_path, rows)
+    print(f"Wrote {companies_path} ({len(companies)} companies) and {roles_path} ({written} roles)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hydrajob")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -486,7 +512,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Folder of per-company notes to link from the markdown digest "
         "(also HYDRAJOB_NOTES_DIR)",
     )
+    e = sub.add_parser("export", help="Write companies.txt and roles.csv for every active role")
+    e.add_argument("--api", default=DEFAULT_API)
+    e.add_argument("--timeout", type=float, default=300.0)
+    e.add_argument("--companies", default="companies.txt", help="Company list file")
+    e.add_argument("--roles", default="roles.csv", help="Roles file (CSV)")
     args = parser.parse_args(argv)
+
+    if args.command == "export":
+        try:
+            return export_tracking(
+                args.api,
+                companies_path=Path(args.companies),
+                roles_path=Path(args.roles),
+                timeout=args.timeout,
+            )
+        except httpx.HTTPError as exc:
+            print(f"Export failed: {exc}. Is the stack running?", file=sys.stderr)
+            return 1
 
     try:
         return refresh(

@@ -78,6 +78,11 @@ activate, scan), Profile and Resumes, Applications, Tasks, Search Configuration,
 and System Health. Add a company by registering its careers page under Career Sources and
 pressing *Test* before activating it. See [sources.md](sources.md).
 
+**Track what is covered.** `python -m app.cli export` writes `companies.txt` (every company, and whether its careers page 
+is scanned) and `roles.csv` (every active role with company, location, work mode, job type, stated pay, score) to the repo 
+root. `scripts/refresh.ps1` runs it after each refresh. Both files are git-ignored. Pay and work mode are filled only when the 
+posting states them (otherwise empty or `unspecified`).
+
 **Back up the database.**
 
 ```powershell
