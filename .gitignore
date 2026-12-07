@@ -245,3 +245,6 @@ supporting_codes/*
 # Generated digests and database backups (personal data)
 digests/
 backups/
+
+# Running project log kept for future chats (local only)
+context.md
