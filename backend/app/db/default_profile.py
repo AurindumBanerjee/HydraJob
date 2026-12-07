@@ -75,17 +75,14 @@ DEFAULT_PROFILE: dict[str, Any] = {
         "Data Structures",
         "Algorithms",
     ],
+    # In order of preference. Close variants (SDE, Software Developer, ML Engineer, Applied
+    # Scientist, GenAI Engineer, Data Engineer) count as the same title; see scorer.ROLE_VARIANTS.
     "preferred_roles": [
         "Machine Learning Engineer",
-        "Data Scientist",
         "AI Engineer",
         "Software Engineer",
-        "Software Development Engineer",
-        "Applied Scientist",
-        "Research Engineer",
-        "Quantitative Developer",
-        "Quantitative Researcher",
-        "Backend Engineer",
+        "Data Analyst",
+        "Data Scientist",
     ],
     # Spelling variants are listed because job boards use both.
     "preferred_locations": [

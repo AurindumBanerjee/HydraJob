@@ -29,17 +29,38 @@ SCORE_WEIGHTS: dict[str, float] = {
     "location": 0.10,
 }
 
-# Location score by category (see locations.LocationCategory): preferred cities rank highest,
-# other India locations and India-wide remote next, anything outside India lowest.
+# Location score by category (see locations.LocationCategory): preferred cities and remote work
+# within India rank highest (the candidate counts remote-in-India as a preferred location), other
+# India locations next, anything outside India lowest.
 LOCATION_CATEGORY_SCORES: dict[str, int] = {
     "PREFERRED_CITY": 100,
-    "INDIA_REMOTE": 90,
+    "INDIA_REMOTE": 100,
     "INDIA_OTHER": 65,
     "REMOTE_UNSPECIFIED": 60,
     "UNKNOWN": 45,
     "ABROAD_REMOTE": 15,
     "ABROAD": 15,
 }
+
+# Close variants count as the same title as the preferred role they sit under, so "SDE" is a
+# Software Engineer and "Applied Scientist" a Machine Learning Engineer. Keys are lower case.
+ROLE_VARIANTS: dict[str, tuple[str, ...]] = {
+    "machine learning engineer": ("ml engineer", "applied scientist"),
+    "ai engineer": (
+        "genai engineer",
+        "gen ai engineer",
+        "generative ai engineer",
+        "ai/ml engineer",
+        "llm engineer",
+    ),
+    "software engineer": ("sde", "software development engineer", "software developer"),
+    "data scientist": ("data engineer",),
+}
+# Preferred roles are listed in order of preference: the first scores ROLE_MATCH_SCORE and each
+# later one ROLE_RANK_STEP less, never below ROLE_MATCH_FLOOR. A match is still a match.
+ROLE_MATCH_SCORE = 95
+ROLE_RANK_STEP = 2
+ROLE_MATCH_FLOOR = 85
 
 # A title that resembles none of the preferred roles is a different kind of job (recruiting,
 # sales, strategy ...). It can still be listed, but never as GOOD or HIGH_PRIORITY.
@@ -353,6 +374,14 @@ def _score_experience_component(
     return max(20, min(98, round(30 + 68 * ratio)))
 
 
+def _has_role_variant(title_lower: str, role_lower: str) -> bool:
+    """True when the title uses a known variant of the preferred role (whole words only)."""
+    return any(
+        re.search(rf"(?<![a-z0-9]){re.escape(variant)}(?![a-z0-9])", title_lower)
+        for variant in ROLE_VARIANTS.get(role_lower.strip(), ())
+    )
+
+
 def _score_role_relevance(profile: ProfileSnapshot, job: JobRequirementsSnapshot) -> int:
     title_lower = (job.title or "").lower()
     if any(disq in title_lower for disq in _SENIOR_DISQUALIFIERS):
@@ -363,10 +392,14 @@ def _score_role_relevance(profile: ProfileSnapshot, job: JobRequirementsSnapshot
 
     title_tokens = _tokenize(job.title)
     best_overlap = 0.0
-    for role in profile.preferred_roles:
+    for rank, role in enumerate(profile.preferred_roles):
         role_lower = role.lower()
-        if role_lower in title_lower or title_lower in role_lower:
-            return 95
+        if (
+            role_lower in title_lower
+            or title_lower in role_lower
+            or _has_role_variant(title_lower, role_lower)
+        ):
+            return max(ROLE_MATCH_FLOOR, ROLE_MATCH_SCORE - ROLE_RANK_STEP * rank)
         role_tokens = _tokenize(role) - _GENERIC_TITLE_WORDS
         if role_tokens:
             overlap = _shared_words(title_tokens - _GENERIC_TITLE_WORDS, role_tokens) / len(
