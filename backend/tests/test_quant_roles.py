@@ -244,3 +244,30 @@ def test_no_bonus_without_quant_in_the_profile() -> None:
     )
     result = evaluate_job(profile=profile, job=job)
     assert not any("quant firm" in s.lower() for s in result.strengths)
+
+
+def test_there_is_a_quant_saved_search_for_india_new_grad_and_interns() -> None:
+    from pathlib import Path
+
+    import yaml
+
+    config = Path(__file__).resolve().parents[2] / "config" / "job_searches.yaml"
+    searches = yaml.safe_load(config.read_text(encoding="utf-8"))["searches"]
+    quant = next(s for s in searches if s["name"].startswith("Quant"))
+    roles = {r.lower() for r in quant["roles"]}
+    assert {
+        "quantitative researcher",
+        "quant developer",
+        "quantitative analyst",
+        "quant trader",
+        "algorithmic trading engineer",
+        "trading systems engineer",
+        "low latency software engineer",
+    } <= roles
+    locations = [loc.lower() for loc in quant["locations"]]
+    assert "india" in locations and "remote" not in locations
+    assert quant["graduation_year"] == 2027
+    assert "intern" in quant["experience_level"].lower()
+    assert quant["is_active"] is True
+    # None of the quant titles is a bare Analyst/Trader.
+    assert all(is_quant_title(role) for role in quant["roles"])

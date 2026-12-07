@@ -2,8 +2,8 @@
 # HydraJob Job Search Configurations (Phase 5 Seed)
 # ==============================================================================
 # Initial search profiles aligned with an IIT Jodhpur B.Tech CSE (2027) profile
-# targeting five title families, in order of preference: Machine Learning Engineer, AI Engineer,
-# Software Engineer, Data Analyst and Data Scientist (with their close variants). India only:
+# targeting six title families, in order of preference: Quant, Machine Learning Engineer, AI
+# Engineer, Software Engineer, Data Analyst and Data Scientist (with their close variants). India only:
 # onsite, hybrid and remote-within-India all count. Do not add a bare "Remote" location, it also
 # matches "Remote - US" (the scorer caps those as abroad anyway).
 #
@@ -22,6 +22,57 @@ preferences:
     allow_unknown_fields: true
 
 searches:
+  - name: "Quant (2027 New Grad & Internships)"
+    keywords:
+      - "quantitative"
+      - "trading"
+      - "low latency"
+      - "C++"
+      - "statistics"
+      - "algorithms"
+    roles:
+      - "Quantitative Researcher"
+      - "Quant Researcher"
+      - "Quantitative Developer"
+      - "Quant Developer"
+      - "Quantitative Analyst"
+      - "Quantitative Engineer"
+      - "Quant Trader"
+      - "Quantitative Trader"
+      - "Algorithmic Trading Engineer"
+      - "Trading Systems Engineer"
+      - "Low Latency Software Engineer"
+    categories:
+      - "Quantitative Finance"
+      - "Technology"
+    locations:
+      - "Mumbai"
+      - "Bengaluru"
+      - "Hyderabad"
+      - "Pune"
+      - "Gurgaon"
+      - "Noida"
+      - "Delhi"
+      - "Gift City"
+      - "India"
+    remote_preference: "ANY"
+    # Both full-time new grad and internship postings; quant boards often leave the type blank,
+    # so no type filter.
+    employment_types: []
+    graduation_year: 2027
+    experience_level: "New Grad / Intern"
+    included_companies: []
+    excluded_companies: []
+    min_match_score: 70
+    filters:
+      exclude_keywords:
+        - "Senior"
+        - "Staff"
+        - "Principal"
+        - "Experienced"
+        - "PhD only"
+    is_active: true
+
   - name: "Machine Learning Engineer (New Grad / 2027)"
     keywords:
       - "machine learning"
