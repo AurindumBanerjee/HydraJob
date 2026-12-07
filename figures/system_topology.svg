@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" role="img" aria-labelledby="diagram-title diagram-desc">
-  <title id="diagram-title">HydraJob Phase 0 System Topology</title>
-  <desc id="diagram-desc">Service architecture showing User Browser connecting through Caddy Reverse Proxy to Streamlit Dashboard, FastAPI Backend, and n8n Orchestrator inside the private hydrajob_internal Docker network, backed by PostgreSQL 16 and Ollama.</desc>
+  <title id="diagram-title">HydraJob v1 Local Topology</title>
+  <desc id="diagram-desc">You run the Streamlit dashboard in a browser or the refresh command in a terminal. Both talk only to the FastAPI backend on localhost. The backend uses PostgreSQL 16 inside the private hydrajob_internal Docker network, reaches the public career pages it scans, and optionally calls Ollama.</desc>
 
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -22,132 +22,98 @@
     .zone-label { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; fill: #1F4A5C; }
   </style>
 
-  <!-- Warm paper canvas -->
   <rect x="0" y="0" width="980" height="540" fill="#FBFAF6" />
   <rect x="16" y="16" width="948" height="508" rx="8" fill="none" stroke="#D9D4C6" stroke-width="1" />
 
-  <!-- Header -->
-  <text x="36" y="46" class="kicker">HYDRAJOB / PHASE 0 ARCHITECTURE</text>
-  <text x="36" y="70" class="title">Service Topology &amp; Network Isolation</text>
-  <text x="36" y="88" class="subtitle">Caddy terminates public HTTPS; PostgreSQL and Ollama remain strictly private inside hydrajob_internal.</text>
+  <text x="36" y="46" class="kicker">HYDRAJOB / V1 LOCAL ARCHITECTURE</text>
+  <text x="36" y="70" class="title">Local Topology</text>
+  <text x="36" y="88" class="subtitle">Everything binds to 127.0.0.1. The dashboard and the refresh command only call the API; PostgreSQL and Ollama stay private.</text>
   <line x1="36" y1="102" x2="944" y2="102" stroke="#D9D4C6" stroke-width="1" />
 
-  <!-- Private Docker Network Zone -->
-  <rect x="348" y="120" width="602" height="354" rx="10" fill="#F3EFE5" stroke="#D9D4C6" stroke-width="1.5" stroke-dasharray="6 4" />
-  <text x="366" y="142" class="zone-label">PRIVATE DOCKER NETWORK (hydrajob_internal)</text>
+  <!-- Host zone: you -->
+  <text x="36" y="132" class="zone-label">YOUR MACHINE (HOST)</text>
 
-  <!-- Node 1: User Browser -->
   <g>
-    <rect x="32" y="246" width="120" height="88" rx="6" fill="#F1D9DD" stroke="#14140F" stroke-width="1.5" />
-    <rect x="32" y="246" width="5" height="88" rx="2" fill="#7A2E3B" />
-    <text x="48" y="274" class="node-title">User Browser</text>
-    <text x="48" y="294" class="node-sub">External Client</text>
-    <text x="48" y="314" class="node-meta">HTTPS :443</text>
+    <rect x="32" y="152" width="150" height="88" rx="6" fill="#F1D9DD" stroke="#14140F" stroke-width="1.5" />
+    <rect x="32" y="152" width="5" height="88" rx="2" fill="#7A2E3B" />
+    <text x="48" y="180" class="node-title">Browser</text>
+    <text x="48" y="200" class="node-sub">review ranked jobs</text>
+    <text x="48" y="220" class="node-meta">127.0.0.1:8501</text>
   </g>
 
-  <!-- Node 2: Caddy Reverse Proxy -->
   <g>
-    <rect x="192" y="230" width="144" height="120" rx="6" fill="#EEE8DA" stroke="#14140F" stroke-width="1.5" />
-    <rect x="192" y="230" width="5" height="120" rx="2" fill="#B47A28" />
-    <text x="208" y="258" class="node-title">Caddy Proxy</text>
-    <text x="208" y="276" class="node-sub">production profile</text>
-    <text x="208" y="296" class="node-meta">Ports 80 / 443</text>
-    <text x="208" y="314" class="node-meta">TLS + Basic Auth</text>
-    <text x="208" y="332" class="node-meta">/, /api/*, /n8n/*</text>
+    <rect x="32" y="300" width="150" height="120" rx="6" fill="#F1D9DD" stroke="#14140F" stroke-width="1.5" />
+    <rect x="32" y="300" width="5" height="120" rx="2" fill="#7A2E3B" />
+    <text x="48" y="328" class="node-title">refresh</text>
+    <text x="48" y="348" class="node-sub">scripts/refresh.ps1</text>
+    <text x="48" y="368" class="node-meta">python -m app.cli</text>
+    <text x="48" y="386" class="node-meta">--since --all --rescore</text>
+    <text x="48" y="404" class="node-meta">writes digests/*.md</text>
   </g>
 
-  <!-- Node 3: Streamlit Dashboard -->
+  <!-- Docker zone -->
+  <rect x="226" y="120" width="440" height="372" rx="10" fill="#F3EFE5" stroke="#D9D4C6" stroke-width="1.5" stroke-dasharray="6 4" />
+  <text x="244" y="142" class="zone-label">DOCKER COMPOSE (hydrajob_internal)</text>
+
   <g>
-    <rect x="390" y="162" width="174" height="94" rx="6" fill="#DCE8EC" stroke="#14140F" stroke-width="1.5" />
-    <rect x="390" y="162" width="5" height="94" rx="2" fill="#1F4A5C" />
-    <text x="406" y="188" class="node-title">Streamlit UI</text>
-    <text x="406" y="206" class="node-sub">dashboard (:8501)</text>
-    <text x="406" y="224" class="node-meta">TZ: Asia/Kolkata</text>
-    <text x="406" y="242" class="node-meta">Calls FastAPI only</text>
+    <rect x="262" y="160" width="174" height="94" rx="6" fill="#DCE8EC" stroke="#14140F" stroke-width="1.5" />
+    <rect x="262" y="160" width="5" height="94" rx="2" fill="#1F4A5C" />
+    <text x="278" y="186" class="node-title">Streamlit UI</text>
+    <text x="278" y="204" class="node-sub">dashboard :8501</text>
+    <text x="278" y="222" class="node-meta">TZ: Asia/Kolkata</text>
+    <text x="278" y="240" class="node-meta">calls FastAPI only</text>
   </g>
 
-  <!-- Node 4: n8n Orchestrator -->
   <g>
-    <rect x="390" y="344" width="174" height="104" rx="6" fill="#EEE8DA" stroke="#14140F" stroke-width="1.5" />
-    <rect x="390" y="344" width="5" height="104" rx="2" fill="#B47A28" />
-    <text x="406" y="370" class="node-title">n8n Orchestrator</text>
-    <text x="406" y="388" class="node-sub">n8n (:5678)</text>
-    <text x="406" y="406" class="node-meta">TZ: Asia/Kolkata</text>
-    <text x="406" y="424" class="node-meta">Postgres-backed</text>
-    <text x="406" y="440" class="node-meta">N8N_ENCRYPTION_KEY</text>
+    <rect x="262" y="290" width="174" height="130" rx="6" fill="#DCE8EC" stroke="#14140F" stroke-width="1.5" />
+    <rect x="262" y="290" width="5" height="130" rx="2" fill="#1F4A5C" />
+    <text x="278" y="316" class="node-title">FastAPI backend</text>
+    <text x="278" y="334" class="node-sub">:8000, X-API-Key</text>
+    <text x="278" y="354" class="node-meta">adapters + dedupe</text>
+    <text x="278" y="372" class="node-meta">eligibility + scoring</text>
+    <text x="278" y="390" class="node-meta">tasks, applications</text>
+    <text x="278" y="408" class="node-meta">alembic migrations</text>
   </g>
 
-  <!-- Node 5: FastAPI Backend -->
   <g>
-    <rect x="616" y="236" width="156" height="114" rx="6" fill="#DCE8EC" stroke="#14140F" stroke-width="1.5" />
-    <rect x="616" y="236" width="5" height="114" rx="2" fill="#1F4A5C" />
-    <text x="632" y="264" class="node-title">FastAPI API</text>
-    <text x="632" y="282" class="node-sub">backend (:8000)</text>
-    <text x="632" y="302" class="node-meta">/health, /health/ready</text>
-    <text x="632" y="318" class="node-meta">/api/v1/system/status</text>
-    <text x="632" y="336" class="node-meta">X-API-Key + Alembic</text>
+    <rect x="480" y="300" width="160" height="94" rx="6" fill="#E2EBD9" stroke="#14140F" stroke-width="1.5" />
+    <rect x="480" y="300" width="5" height="94" rx="2" fill="#4F6B2E" />
+    <text x="496" y="326" class="node-title">PostgreSQL 16</text>
+    <text x="496" y="344" class="node-sub">source of truth</text>
+    <text x="496" y="362" class="node-meta">hydrajob</text>
+    <text x="496" y="380" class="node-meta">hydrajob_test (tests)</text>
   </g>
 
-  <!-- Node 6: PostgreSQL 16 -->
   <g>
-    <rect x="802" y="162" width="136" height="112" rx="6" fill="#E4EDE4" stroke="#14140F" stroke-width="1.5" />
-    <rect x="802" y="162" width="5" height="112" rx="2" fill="#4E6A56" />
-    <text x="816" y="188" class="node-title">PostgreSQL 16</text>
-    <text x="816" y="206" class="node-sub">Source of Truth</text>
-    <text x="816" y="224" class="node-meta">5432 (private)</text>
-    <text x="816" y="242" class="node-meta">DBs: hydrajob,</text>
-    <text x="816" y="258" class="node-meta">hydrajob_test, n8n</text>
+    <rect x="480" y="170" width="160" height="84" rx="6" fill="#EEE8DA" stroke="#14140F" stroke-width="1.5" stroke-dasharray="5 3" />
+    <rect x="480" y="170" width="5" height="84" rx="2" fill="#B47A28" />
+    <text x="496" y="196" class="node-title">Ollama</text>
+    <text x="496" y="214" class="node-sub">optional, --profile llm</text>
+    <text x="496" y="232" class="node-meta">never published</text>
   </g>
 
-  <!-- Node 7: Ollama -->
+  <!-- Internet zone -->
   <g>
-    <rect x="802" y="338" width="136" height="110" rx="6" fill="#E4EDE4" stroke="#14140F" stroke-width="1.5" />
-    <rect x="802" y="338" width="5" height="110" rx="2" fill="#4E6A56" />
-    <text x="816" y="364" class="node-title">Ollama LLM</text>
-    <text x="816" y="382" class="node-sub">Local Inference</text>
-    <text x="816" y="400" class="node-meta">11434 (private)</text>
-    <text x="816" y="418" class="node-meta">No public port</text>
-    <text x="816" y="434" class="node-meta">Explicit pull</text>
+    <rect x="720" y="290" width="212" height="130" rx="6" fill="#EEE8DA" stroke="#14140F" stroke-width="1.5" />
+    <rect x="720" y="290" width="5" height="130" rx="2" fill="#B47A28" />
+    <text x="736" y="316" class="node-title">Career pages</text>
+    <text x="736" y="334" class="node-sub">public ATS boards and APIs</text>
+    <text x="736" y="354" class="node-meta">Greenhouse, Lever, Ashby</text>
+    <text x="736" y="372" class="node-meta">Workday, Amazon, Atlassian</text>
+    <text x="736" y="390" class="node-meta">Jane Street, Optiver</text>
+    <text x="736" y="408" class="node-meta">robots.txt + cooldown</text>
   </g>
 
   <!-- Edges -->
-  <!-- Browser -> Caddy -->
-  <line x1="152" y1="290" x2="188" y2="290" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="155" y="280" class="edge-label">HTTPS</text>
-
-  <!-- Caddy -> Streamlit -->
-  <path d="M 336 254 L 364 254 L 364 209 L 386 209" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="369" y="202" class="edge-label">/</text>
-
-  <!-- Caddy -> n8n -->
-  <path d="M 336 326 L 364 326 L 364 396 L 386 396" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="352" y="412" class="edge-label">/n8n/*</text>
-
-  <!-- Caddy -> FastAPI -->
-  <line x1="336" y1="290" x2="612" y2="290" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="436" y="282" class="edge-label">/health* , /api/*</text>
-
-  <!-- Streamlit -> FastAPI -->
-  <path d="M 564 209 L 590 209 L 590 258 L 612 258" fill="none" stroke="#1F4A5C" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="580" y="198" class="edge-label">HTTP + X-API-Key</text>
-
-  <!-- n8n -> FastAPI -->
-  <path d="M 564 374 L 590 374 L 590 326 L 612 326" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="572" y="392" class="edge-label">Triggers</text>
-
-  <!-- FastAPI -> PostgreSQL -->
-  <path d="M 772 262 L 786 262 L 786 218 L 798 218" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="774" y="208" class="edge-label">SQL</text>
-
-  <!-- FastAPI -> Ollama -->
-  <path d="M 772 326 L 786 326 L 786 384 L 798 384" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
-  <text x="760" y="398" class="edge-label">/api/tags</text>
-
-  <!-- n8n -> PostgreSQL (persistence) -->
-  <path d="M 564 422 L 580 422 L 580 464 L 946 464 L 946 218 L 940 218" fill="none" stroke="#6B6960" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arrow-muted)" />
-  <text x="692" y="456" class="node-meta">n8n metadata persistence (db: n8n)</text>
-
-  <!-- Legend / Footer -->
-  <rect x="32" y="490" width="918" height="24" rx="4" fill="#EEE9DD" stroke="#D9D4C6" stroke-width="1" />
-  <text x="44" y="506" class="node-meta">Legend:  [Burgundy] External / Critical  |  [Amber] Proxy / Orchestration  |  [Teal] App / UI  |  [Sage] Private Data / Local AI  |  Streamlit never connects directly to PostgreSQL.</text>
+  <path d="M 182 196 L 262 206" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
+  <path d="M 182 360 L 262 360" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="190" y="352" class="edge-label">HTTP</text>
+  <path d="M 349 254 L 349 290" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="357" y="276" class="edge-label">HTTP</text>
+  <path d="M 436 350 L 480 350" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="440" y="342" class="edge-label">SQL</text>
+  <path d="M 436 310 L 458 310 L 458 212 L 480 212" fill="none" stroke="#6B6960" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-muted)" />
+  <path d="M 640 355 L 720 355" fill="none" stroke="#6B6960" stroke-width="1.5" marker-start="url(#arrow-muted)" marker-end="url(#arrow-muted)" />
+  <path d="M 262 410 L 244 410 L 244 478 L 826 478 L 826 420" fill="none" stroke="#14140F" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="470" y="470" class="edge-label">scans (polite fetch)</text>
 </svg>

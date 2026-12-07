@@ -32,7 +32,9 @@ Private Docker network (hydrajob_internal):
     backend ---> ollama   (:11434) [optional, --profile llm, never published]
 ```
 
-The SVG in `figures/system_topology.svg` still shows the v2 (AWS + Caddy + n8n) topology.
+![HydraJob v1 local topology](../figures/system_topology.svg)
+
+The planned v2 design (AWS + Caddy + n8n) is kept in [figures/system_topology_v2.svg](../figures/system_topology_v2.svg).
 
 ---
 
@@ -45,6 +47,57 @@ The SVG in `figures/system_topology.svg` still shows the v2 (AWS + Caddy + n8n) 
 3. **Deduplication:** Matches canonical URL, `(source_type, external_id)`, or `(normalized_company, normalized_title, normalized_location)` with description similarity, preserving all `JobSourceReference` entries.
 4. **Eligibility & Scoring:** Mandatory eligibility criteria (`graduation_year`, `degree_branch`, `min_cgpa`, `experience_years`, `location`, `work_authorization`) are evaluated before relevance scoring (`0.30*E + 0.30*T + 0.20*P + 0.10*R + 0.10*L`). Mandatory `INELIGIBLE` overrides high relevance scores.
 5. **Task Policy & Audit:** Idempotent internal tasks are generated according to configurable score thresholds (`85+`, `70–84`, `55–69`, `<55`) and tracked alongside immutable `ApplicationEvent` records.
+
+---
+
+## Source Adapters
+
+A source is a company career page plus an adapter that knows how to list its jobs
+(`backend/app/services/scraping/adapters.py`, `api_adapters.py`). Every request goes through
+`polite_fetch`: robots.txt is honoured, each domain has a cooldown, and nothing bypasses logins or CAPTCHAs.
+
+| Adapter | Used for |
+|---|---|
+| `greenhouse`, `lever`, `ashby` | Public ATS board APIs, including company-hosted boards whose links carry `?gh_jid=` (the id stays in the canonical URL) |
+| `workday` | Workday `cxs` search API, POSTed in pages of 20 (Salesforce, NVIDIA and others) |
+| `json_api` | Company-specific JSON endpoints, set per source in `config_json`: Amazon (amazon.jobs search, paged by offset, qualifications merged into the description), Atlassian (listing feed, every location kept), Jane Street and Optiver (own JSON, offices mapped to city names) |
+| `generic_json`, `json_ld`, `generic_html`, `browser_rendered` | Fallbacks; JavaScript-heavy pages stay inactive until Playwright is added (v2) |
+
+Adding a source is covered in [sources.md](sources.md). Endpoints are never guessed: a source is
+marked `verified` only after it was seen to return jobs.
+
+---
+
+## Refresh Flow
+
+`python -m app.cli refresh` (or `scripts/refresh.ps1` on Windows) talks only to the API:
+
+1. Scan each active source in its own request, then run active saved searches. A failed source
+   never counts as a miss; a job closes only after 3 consecutive *successful* scans that lack it,
+   and reopens if it returns.
+2. Pick the jobs to report. Default: first seen after the **last-refresh marker** (everything, the
+   first time). `--since DATE` and `--all` are look-backs. `--skip-scan` reports on what is stored.
+3. Evaluate those jobs (a stored evaluation is reused unless `--rescore`), rank them, and write the
+   digest: text, or `digests/YYYY-MM-DD.md` with `--format markdown`. Identical openings collapse to
+   one row "(xN)"; low-relevance roles are counted, not listed; company notes folders are linked.
+4. Move the marker (`mark-refreshed`): `previous_refresh_at` becomes the cut-off just used,
+   `last_refresh_at` becomes now. The Jobs page marks `NEW` for jobs first seen after
+   `previous_refresh_at`. Look-backs, `--skip-scan` and a run where every source failed do not move it.
+
+Scoring, target titles (Quant first, then ML, AI, Software, Data Analyst, Data Scientist), the quant
+firm bonus and all caps are described in [scoring.md](scoring.md).
+
+---
+
+## Test Layers
+
+| Layer | Marker | Runs where |
+|---|---|---|
+| Unit | none (default) | SQLite, mocked HTTP; locally and in CI |
+| Integration | `integration` | A throwaway Postgres (`docker-compose.test.yml`, database `hydrajob_test`), the real API under uvicorn and a local fixture job board; locally and in CI with a Postgres service |
+| Live | `live` | Real career sites, one smoke test per active source; before releases, never in CI |
+
+See [testing.md](testing.md).
 
 ---
 
