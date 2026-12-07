@@ -30,6 +30,9 @@ from typing import Any
 
 import httpx
 
+from app.services.matching.quant import is_quant_role
+from app.services.matching.scorer import LOCATION_CATEGORY_SCORES
+
 DEFAULT_API = os.environ.get("HYDRAJOB_API_URL", "http://127.0.0.1:8000")
 DEFAULT_NOTES_DIR = os.environ.get("HYDRAJOB_NOTES_DIR", "")
 PAGE_SIZE = 200
@@ -152,18 +155,27 @@ def _print_text_digest(
     scored: list[tuple[dict[str, Any], dict[str, Any]]],
     companies: dict[str, str],
     top: int,
+    industries: dict[str, str] | None = None,
 ) -> None:
     eligible = [p for p in scored if p[1].get("eligibility_status") != "INELIGIBLE"]
+    eligible, quant_abroad = _split_quant_abroad(eligible, industries or {})
+
+    def show(pairs: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
+        for job, evaluation in pairs:
+            company = companies.get(job.get("company_id"), "")
+            print(
+                f"  [{_score(evaluation):>3}] {evaluation.get('eligibility_status', '?'):<10} "
+                f"{job.get('title', '?')} @ {company or '?'}"
+            )
+            if job.get("canonical_url"):
+                print(f"         {job['canonical_url']}")
+
     print("-" * 60)
     print(f"Top {min(top, len(eligible))} of {len(eligible)} eligible jobs:")
-    for job, evaluation in eligible[:top]:
-        company = companies.get(job.get("company_id"), "")
-        print(
-            f"  [{_score(evaluation):>3}] {evaluation.get('eligibility_status', '?'):<10} "
-            f"{job.get('title', '?')} @ {company or '?'}"
-        )
-        if job.get("canonical_url"):
-            print(f"         {job['canonical_url']}")
+    show(eligible[:top])
+    if quant_abroad:
+        print(f"Quant (abroad), {min(top, len(quant_abroad))} of {len(quant_abroad)}:")
+        show(quant_abroad[:top])
 
 
 def _notes_links(notes_dir: str, company_names: set[str]) -> dict[str, str]:
@@ -206,6 +218,31 @@ def _cell(text: str) -> str:
     return text.replace("|", "/").replace("\n", " ").strip()
 
 
+def is_quant_abroad(
+    job: dict[str, Any], evaluation: dict[str, Any], industries: dict[str, str]
+) -> bool:
+    """A quant role that is not ineligible and sits outside India (its score is capped at 64)."""
+    if evaluation.get("eligibility_status") == "INELIGIBLE":
+        return False
+    if evaluation.get("recommendation") == "LOW_RELEVANCE":
+        return False
+    location = (evaluation.get("component_scores") or {}).get("location")
+    if location != LOCATION_CATEGORY_SCORES["ABROAD"]:
+        return False
+    return is_quant_role(job.get("title"), industries.get(job.get("company_id", "")))
+
+
+def _split_quant_abroad(
+    pairs: list[tuple[dict[str, Any], dict[str, Any]]], industries: dict[str, str]
+) -> tuple[
+    list[tuple[dict[str, Any], dict[str, Any]]], list[tuple[dict[str, Any], dict[str, Any]]]
+]:
+    """(everything else, quant roles abroad); scores are untouched, only the listing differs."""
+    abroad = [p for p in pairs if is_quant_abroad(p[0], p[1], industries)]
+    taken = {id(p[0]) for p in abroad}
+    return [p for p in pairs if id(p[0]) not in taken], abroad
+
+
 def render_markdown_digest(
     *,
     scored: list[tuple[dict[str, Any], dict[str, Any]]],
@@ -215,10 +252,16 @@ def render_markdown_digest(
     top: int,
     notes_dir: str = "",
     today: date | None = None,
+    industries: dict[str, str] | None = None,
 ) -> str:
-    """The digest as a markdown document (what ``--format markdown`` writes)."""
+    """The digest as a markdown document (what ``--format markdown`` writes).
+
+    Quant roles outside India keep their (capped) score but get their own section, so they do
+    not crowd the roles that can be taken from India.
+    """
     today = today or date.today()
     relevant = [p for p in scored if p[1].get("recommendation") != "LOW_RELEVANCE"]
+    relevant, quant_abroad = _split_quant_abroad(relevant, industries or {})
     eligible = [p for p in relevant if p[1].get("eligibility_status") == "ELIGIBLE"]
     uncertain = [
         p for p in relevant if p[1].get("eligibility_status") not in {"ELIGIBLE", "INELIGIBLE"}
@@ -230,6 +273,8 @@ def render_markdown_digest(
         if p[1].get("recommendation") == "LOW_RELEVANCE"
         and p[1].get("eligibility_status") != "INELIGIBLE"
     )
+    n_quant_abroad = len(quant_abroad)
+    quant_abroad, quant_repeats = _collapse_repeats(quant_abroad, companies)
     failed = [r for r in runs if r.get("status") == "FAILED"]
     when = f"since {since.astimezone():%Y-%m-%d %H:%M}" if since else "all active jobs"
 
@@ -240,6 +285,7 @@ def render_markdown_digest(
     eligible, repeats = _collapse_repeats(eligible, companies)
     uncertain, more_repeats = _collapse_repeats(uncertain, companies)
     repeats.update(more_repeats)
+    repeats.update(quant_repeats)
 
     def table(pairs: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[str]:
         lines = ["| Score | Role | Company | Location | Flags |", "|---:|---|---|---|---|"]
@@ -259,8 +305,9 @@ def render_markdown_digest(
         f"# HydraJob digest, {today:%Y-%m-%d}",
         "",
         f"New jobs {when}: **{len(scored)}** "
-        f"({n_eligible} eligible, {n_uncertain} to check, {n_low} low relevance, "
-        f"{n_ineligible} ineligible). "
+        f"({n_eligible} eligible, {n_uncertain} to check, "
+        + (f"{n_quant_abroad} quant abroad, " if n_quant_abroad else "")
+        + f"{n_low} low relevance, {n_ineligible} ineligible). "
         f"Sources scanned: {len(runs)}, failed: {len(failed)}.",
         "",
     ]
@@ -270,10 +317,19 @@ def render_markdown_digest(
     if uncertain:
         out += [f"## Needs checking ({min(top, len(uncertain))} of {len(uncertain)})", ""]
         out += table(uncertain[:top]) + [""]
-    if not eligible and not uncertain:
+    if quant_abroad:
+        out += [
+            f"## Quant (abroad) ({min(top, len(quant_abroad))} of {len(quant_abroad)})",
+            "",
+            "Scored like any other role, but held at the abroad cap (64), so they are listed "
+            "here instead of among the roles you can take from India.",
+            "",
+        ]
+        out += table(quant_abroad[:top]) + [""]
+    if not eligible and not uncertain and not quant_abroad:
         out += ["Nothing new that fits.", ""]
 
-    shown = {company_of(j) for j, _ in eligible[:top] + uncertain[:top]}
+    shown = {company_of(j) for j, _ in eligible[:top] + uncertain[:top] + quant_abroad[:top]}
     links = _notes_links(notes_dir, shown)
     if links:
         out += ["## Company notes", ""]
@@ -319,7 +375,9 @@ def refresh(
             f"New jobs: {'all active jobs' if cutoff is None else f'since {cutoff:%Y-%m-%d %H:%M}'}"
         )
 
-        companies = {c["id"]: c.get("name", "") for c in _all_items(client, "/companies")}
+        company_rows = _all_items(client, "/companies")
+        companies = {c["id"]: c.get("name", "") for c in company_rows}
+        industries = {c["id"]: c.get("industry") or "" for c in company_rows}
         runs = [] if skip_scan else _scan_sources(client, companies, scan_timeout)
         failed = [r for r in runs if r.get("status") == "FAILED"]
         print(
@@ -361,13 +419,14 @@ def refresh(
                 since=cutoff,
                 top=top,
                 notes_dir=notes_dir,
+                industries=industries,
             )
-            target = Path(out) if out else Path("digests") / f"{date.today():%Y-%m-%d}.md"
+            target =Path(out) if out else Path("digests") / f"{date.today():%Y-%m-%d}.md"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
             print(f"Digest written to {target}")
         else:
-            _print_text_digest(scored, companies, top)
+            _print_text_digest(scored, companies, top, industries)
         if failed:
             print("-" * 60)
             print("Failed sources (see dashboard > System Health):")
