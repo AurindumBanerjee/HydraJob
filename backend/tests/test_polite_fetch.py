@@ -196,9 +196,13 @@ async def test_a_429_is_retried_once_and_honours_retry_after(
     with (
         patch.object(polite, "check_robots", new=AsyncMock(return_value=None)),
         patch.object(polite, "safe_fetch_url", new=AsyncMock(side_effect=replies)),
-        patch.object(polite, "get_rate_limiter", return_value=polite.DomainRateLimiter(default_cooldown_seconds=0)),
+        patch.object(polite, "get_rate_limiter", return_value=_no_cooldown()),
         patch.object(polite.asyncio, "sleep", new=sleep),
     ):
         result = await polite_fetch("https://api.example.com/jobs")
     assert result.status_code == statuses[-1]
     assert [call.args[0] for call in sleep.await_args_list if call.args[0]] == waits
+
+
+def _no_cooldown() -> polite.DomainRateLimiter:
+    return polite.DomainRateLimiter(default_cooldown_seconds=0)
