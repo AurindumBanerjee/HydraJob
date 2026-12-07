@@ -11,17 +11,30 @@
 
 .PARAMETER Keep
   When above 0, dumps beyond the newest N are moved to backups\old (never deleted).
+.PARAMETER DryRun
+  Print the target file and the commands that would run, then exit. Needs no Docker and
+  creates nothing.
 #>
 [CmdletBinding()]
-param([int]$Keep = 0)
+param([int]$Keep = 0, [switch]$DryRun)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 Push-Location $repo
 try {
     $backups = Join-Path $repo 'backups'
-    New-Item -ItemType Directory -Force -Path $backups | Out-Null
     $target = Join-Path $backups ("hydrajob-{0:yyyyMMdd-HHmm}.dump" -f (Get-Date))
+
+    if ($DryRun) {
+        Write-Host 'DRY RUN: nothing is dumped, copied or moved.'
+        Write-Host "Target : $target"
+        Write-Host 'Dump   : docker compose exec -T postgres pg_dump -Fc (inside the container)'
+        Write-Host "Copy   : docker compose cp postgres:/tmp/hydrajob.dump $target"
+        if ($Keep -gt 0) { Write-Host "Keep   : the newest $Keep dump(s); older ones move to $(Join-Path $backups 'old')" }
+        return
+    }
+
+    New-Item -ItemType Directory -Force -Path $backups | Out-Null
 
     docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/hydrajob.dump'
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump failed. Is the postgres container running?' }

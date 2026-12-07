@@ -18,6 +18,11 @@
   Folder of per-company notes to link from the digest (default: $env:HYDRAJOB_NOTES_DIR).
 .PARAMETER Python
   Python that has httpx (default: backend\.venv, else $env:HYDRAJOB_PYTHON, else `python`).
+.PARAMETER DryRun
+  Print what would run (lock check, Python, command, digest path) and exit. Starts nothing,
+  scans nothing and writes nothing, so it works without Docker or a running stack.
+.NOTES
+  $env:HYDRAJOB_LOCK_FILE overrides the lock file path (used by the tests).
 #>
 [CmdletBinding()]
 param(
@@ -25,12 +30,13 @@ param(
     [switch]$All,
     [int]$Top = 25,
     [string]$NotesDir = $env:HYDRAJOB_NOTES_DIR,
-    [string]$Python
+    [string]$Python,
+    [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$lockFile = 'D:\MyStuff\GitHub\.heavy-job.lock'
+$lockFile = if ($env:HYDRAJOB_LOCK_FILE) { $env:HYDRAJOB_LOCK_FILE } else { 'D:\MyStuff\GitHub\.heavy-job.lock' }
 $api = 'http://127.0.0.1:8000'
 
 # Another agent or job is busy: skip quietly rather than pile on.
@@ -62,6 +68,23 @@ function Test-Api {
     catch { $false }
 }
 
+$digests = Join-Path $repo 'digests'
+$out = Join-Path $digests ("{0:yyyy-MM-dd}.md" -f (Get-Date))
+$cliArgs = @('-m', 'app.cli', 'refresh', '--api', $api, '--format', 'markdown', '--out', $out, '--top', $Top)
+if ($All) { $cliArgs += '--all' }
+elseif ($Since) { $cliArgs += @('--since', $Since) }
+if ($NotesDir) { $cliArgs += @('--notes-dir', $NotesDir) }
+
+if ($DryRun) {
+    Write-Host 'DRY RUN: nothing is started, scanned or written.'
+    Write-Host "Lock file : $lockFile (free)"
+    Write-Host "Python    : $Python"
+    Write-Host "Command   : $Python $($cliArgs -join ' ')"
+    Write-Host "Digest    : $out"
+    Write-Host "Stack     : starts postgres and backend if $api/health does not answer, and stops them afterwards"
+    exit 0
+}
+
 Push-Location $repo
 $startedStack = $false
 try {
@@ -79,14 +102,7 @@ try {
     $started = Get-Date -Format 'yyyy-MM-dd HH:mm'
     "HydraJob | $started | scheduled refresh | scripts\refresh.ps1" | Set-Content -Path $lockFile -Encoding ascii
 
-    $digests = Join-Path $repo 'digests'
     New-Item -ItemType Directory -Force -Path $digests | Out-Null
-    $out = Join-Path $digests ("{0:yyyy-MM-dd}.md" -f (Get-Date))
-
-    $cliArgs = @('-m', 'app.cli', 'refresh', '--api', $api, '--format', 'markdown', '--out', $out, '--top', $Top)
-    if ($All) { $cliArgs += '--all' }
-    elseif ($Since) { $cliArgs += @('--since', $Since) }
-    if ($NotesDir) { $cliArgs += @('--notes-dir', $NotesDir) }
 
     $env:OMP_NUM_THREADS = '2'
     Push-Location (Join-Path $repo 'backend')
