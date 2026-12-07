@@ -33,7 +33,7 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
    python scripts/seed_initial_data.py --apply --api-base-url http://127.0.0.1:8000 --api-key "<APP_API_KEY>"
    ```
 
-4. **Check sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources** and test any company you add. 25 of the 35 seeds in `config/company_sources.yaml` are verified and start active; the other 10 need configuration first (see [docs/sources.md](docs/sources.md)).
+4. **Check sources.** In the dashboard (`http://127.0.0.1:8501`), open **Career Sources** and test any company you add. `config/company_sources.yaml` lists about 144 companies; around 80 are verified and start active, and the rest are inactive with the reason in their notes (see [docs/sources.md](docs/sources.md)).
 
 5. **Refresh for new jobs** (run as often as you like)
    ```bash
@@ -45,6 +45,8 @@ Built with FastAPI, PostgreSQL, SQLAlchemy 2 / Alembic, Streamlit, Docker Compos
    On Windows, `scripts/refresh.ps1` does the same and writes a markdown digest to `digests/YYYY-MM-DD.md` (starting and stopping the stack if needed). `scripts/backup.ps1` takes a database backup. [docs/scheduling_windows.md](docs/scheduling_windows.md) shows how to schedule both with Task Scheduler.
 
 Local endpoints (bound to `127.0.0.1`): dashboard `:8501`, API `:8000` (Swagger at `/docs`).
+
+`scripts/refresh.ps1` also writes `companies.txt` (every company covered), `roles.csv` (every role with company, location, work mode, stated pay and score) and `blocked_sites.txt` (sites that ban AI agents) in the repo root; all three are git-ignored. Scans follow only explicit AI-agent bans in robots.txt, because you start each one yourself (`SCRAPE_ROBOTS_MODE`, see [docs/sources.md](docs/sources.md)).
 
 ---
 
