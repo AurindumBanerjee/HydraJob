@@ -1,0 +1,2 @@
+# Shell scripts run inside Linux containers: keep LF even when a Windows checkout would convert to CRLF.
+*.sh text eol=lf
