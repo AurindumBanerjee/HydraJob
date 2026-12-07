@@ -184,16 +184,21 @@ Nothing else in the table changed.
 
 | | Jobs |
 |---|---:|
-| Ineligible | 4,401 |
-| Low relevance | 768 |
-| Review | 697 |
+| Ineligible | 4,450 |
+| Low relevance | 718 |
+| Review | 700 |
 | Good | 24 |
 | High priority | 13 |
 
 Of the 37 good or high priority jobs, 35 are in India; the other two (Stripe front-end roles) list no
-location. 4,401 ineligible is most of the set because
+location. 4,450 ineligible is most of the set because
 most postings are senior or abroad, and a student with 0.5 years of experience fails "N+ years"
 almost everywhere; the interesting part is the 38 at the top.
+
+Workday descriptions were added on 2026-12-07 (Salesforce, 254 postings). With the text available, the experience 
+check now fails senior roles that the title alone had let through: ineligible went from 4,401 to 4,450 and low 
+relevance from 768 to 718, for example Salesforce's "Software Engineering PMTS" (12 years required) went from 75 to 
+ineligible.
 
 Only 22 jobs are plainly "eligible"; 1,472 are "uncertain". That is deliberate: most postings do
 not state a degree, year or years of experience, and the scorer does not guess.
