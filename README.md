@@ -52,6 +52,7 @@ Local endpoints (bound to `127.0.0.1`): dashboard `:8501`, API `:8000` (Swagger 
 
 | Doc | What is in it |
 |---|---|
+| [docs/running-locally.md](docs/running-locally.md) | Start, refresh, read the digest, back up, stop; settings and troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | Topology, refresh flow, ingestion and evaluation pipeline, test layers |
 | [docs/scoring.md](docs/scoring.md) | Profile, target titles (Quant first), scoring rules and caps, the 20-posting check, Ollama comparison |
 | [docs/sources.md](docs/sources.md) | Source onboarding: adding and verifying a career page, the 25 active sources |
