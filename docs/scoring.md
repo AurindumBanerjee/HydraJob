@@ -1,7 +1,8 @@
 # Profile and scoring
 
 How HydraJob decides what is worth your time, what was checked on real postings, and what changed
-because of it. All numbers are from the live database on 2026-12-06: 25 active sources, 5,903 jobs.
+because of it. All numbers are from the live database: 25 active sources, 5,903 jobs, scored on 2026-12-06 and
+scored again on 2026-12-07 after the profile update (target titles, remote in India).
 
 ## The profile
 
@@ -13,10 +14,13 @@ Stored in the database (Profile page, or `PUT /api/v1/profile`). A fresh databas
 | Degree | B.Tech Computer Science and Engineering, IIT Jodhpur, graduating 2027, CGPA 9.17 |
 | Experience | 0.5 years (InfoEdge internship, research internship, teaching assistant) |
 | Skills | Only what the resume and projects show. Nothing is added because a job asks for it. |
+| Target titles, in order | Machine Learning Engineer, AI Engineer, Software Engineer, Data Analyst, Data Scientist |
+| Counted as the same title | SDE, Software Developer, Software Development Engineer, ML Engineer, Applied Scientist, GenAI Engineer, Data Engineer |
+| Where | India only. Onsite, hybrid and remote are all fine |
 | Preferred cities | Mumbai/Bombay, Bengaluru/Bangalore, Hyderabad, Pune, Gurugram/Gurgaon, Noida, Delhi |
 | Pay floor | 20 LPA |
-| Remote | Fine if it is within India |
-| Excluded places | None |
+| Remote | Within India it counts as a preferred location, scoring the same as the metro cities. Remote for another country stays capped as "abroad" |
+| Excluded places and roles | None. No role is hard-excluded; non-tech titles rank low but stay visible |
 | Resume | `OffCampus` PDF, uploaded and read for skills |
 
 ## How a score is made
@@ -48,7 +52,7 @@ Each location becomes one of seven categories, and the category sets the locatio
 | Category | Score | Example |
 |---|---|---|
 | Preferred city | 100 | "India - Bangalore", "Gurgaon", "Delhi, India \| Mumbai, India" |
-| India remote | 90 | "Remote - India" |
+| India remote | 100 | "Remote - India", "India (Remote)" (same as a preferred city) |
 | India, other city | 65 | "Chennai, India", "Gift City" |
 | Remote, country not stated | 60 | "Remote" |
 | Unknown | 45 | "Multiple Locations" |
@@ -57,6 +61,26 @@ Each location becomes one of seven categories, and the category sets the locatio
 
 Spelling variants are handled (Bombay/Mumbai, Bangalore/Bengaluru, Gurgaon/Gurugram), accents are
 ignored ("São Paulo"), and a job listed in both India and abroad counts as India.
+
+### Target titles
+
+Role relevance (10% of the score) compares the job title with the five target titles. A title that
+contains a target title, or one of its close variants as whole words, is a match and scores 95 for
+the first title, 93 for the second, 91, 89 and 87 down the list. That is the order of preference;
+all five stay "relevant". Variants live in `ROLE_VARIANTS` in `scorer.py`:
+
+| Target title | Counts as the same title |
+|---|---|
+| Machine Learning Engineer | ML Engineer, Applied Scientist |
+| AI Engineer | GenAI / Gen AI / Generative AI Engineer, AI/ML Engineer, LLM Engineer |
+| Software Engineer | SDE, Software Developer, Software Development Engineer |
+| Data Analyst | |
+| Data Scientist | Data Engineer |
+
+Anything else is scored by word overlap, with a floor for plainly technical titles. A title like
+Recruiter, Sales or Business Strategy still hits the low-relevance cap (54), so it ranks low but
+stays visible. The saved searches in `config/job_searches.yaml` use the same five families, with
+India-only locations and no bare "Remote" (which would also match "Remote - US").
 
 ### Experience and seniority
 
@@ -97,15 +121,16 @@ The first pass found real problems; each one became a fix with a regression test
 | Pay: "$1,500 per year" learning stipend, "loans up to 5 lakh", and "customers 1,000" (read as "rs 1,000") all became "below your floor" | Perk and marketing filter, word boundary before currency words |
 | "Unable to sponsor" boilerplate marked India roles as US-restricted | Only applies outside India, unless the job's own authorization field says so |
 | MongoDB, Stripe, Jump, HRT and Tower each showed one job instead of 80 to 750 | Link `?gh_jid=` is the job id on company-hosted Greenhouse pages and was being stripped, merging whole boards. Fixed. |
+| Adding Data Analyst as a target made every "Analyst" title (Payments, Procurement, Risk, Oracle Functional, Quantitative) score 79 to 96 on 2026-12-07 | "Analyst" alone is now a generic word; only the whole title "Data Analyst" matches |
 
 ### The 20 evaluations, after the fixes
 
 | # | Role | Where | Score | Result | What it shows |
 |---|---|---|---:|---|---|
-| 1 | IMC, Site Reliability Engineer | Mumbai | 92 | Eligible, high priority | Preferred city, skills match, Kubernetes flagged as unconfirmed |
+| 1 | IMC, Site Reliability Engineer | Mumbai | 89 | Eligible, high priority | Preferred city, skills match, Kubernetes flagged as unconfirmed |
 | 2 | Amazon, Applied Scientist I (BRP) | Bengaluru | 85 | Uncertain, high priority | The posting states no degree or years, so eligibility stays "uncertain" rather than "eligible" |
 | 3 | Sarvam AI, Platform Engineer, AI Infrastructure | Bengaluru, Chennai | 79 | Uncertain, good | Kubernetes flagged |
-| 4 | Sarvam AI, ML Ops Engineer | Delhi | 85 | Uncertain, high priority | vLLM, Docker, fine-tuning match; Kubernetes flagged |
+| 4 | Sarvam AI, ML Ops Engineer | Delhi | 81 | Uncertain, good | vLLM, Docker, fine-tuning match; Kubernetes flagged |
 | 5 | Rubrik, Sales Specialist, Unstructured Data | India/ASEAN | 54 | Low relevance | India city rank, but a sales title |
 | 6 | Rubrik, Sales Specialist, Identity | India | 54 | Low relevance | Same |
 | 7 | Meesho, Recruitment Coordinator (Trainee) | Bangalore | 54 | Low relevance | Preferred city does not rescue the wrong kind of job |
@@ -120,20 +145,25 @@ The first pass found real problems; each one became a fix with a regression test
 | 16 | MongoDB, Senior Manager, Regional Employee Experience | Gurugram | 32 | Ineligible | Degree level and years |
 | 17 | Amazon, Data Scientist, EU Prime Marketing Analytics | Bengaluru | 40 | Ineligible | Master's required |
 | 18 | Airbnb, Senior Support Specialist, Premium | Gurugram | 40 | Ineligible | Pay ₹10.9 to 13.4 LPA, below the 20 LPA floor, flagged |
-| 19 | MongoDB, Technical Services Engineer | Bengaluru | 73 | Uncertain, good | C#, AWS, Java, MongoDB and GCP flagged as unconfirmed |
+| 19 | MongoDB, Technical Services Engineer | Bengaluru | 69 | Uncertain, review | C#, AWS, Java, MongoDB and GCP flagged as unconfirmed |
 | 20 | Tower Research, Experienced Quantitative Trader | Multiple locations | 40 | Ineligible | "Experienced" in the title; this scored 78 "good" before the fix |
+
+Rows 1, 4 and 19 moved down a few points on 2026-12-07: titles outside the five targets no longer
+get the points the older, longer list of preferred roles (Backend, Research, Quant ...) gave them.
+Nothing else in the table changed.
 
 ### Where the whole set landed
 
 | | Jobs |
 |---|---:|
 | Ineligible | 4,401 |
-| Low relevance | 762 |
-| Review | 702 |
+| Low relevance | 768 |
+| Review | 697 |
 | Good | 25 |
-| High priority | 13 |
+| High priority | 12 |
 
-Of the 38 good or high priority jobs, 36 are in India. 4,401 ineligible is most of the set because
+Of the 37 good or high priority jobs, 35 are in India; the other two (Stripe front-end roles) list no
+location. 4,401 ineligible is most of the set because
 most postings are senior or abroad, and a student with 0.5 years of experience fails "N+ years"
 almost everywhere; the interesting part is the 38 at the top.
 
