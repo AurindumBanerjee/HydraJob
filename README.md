@@ -57,7 +57,7 @@ Local endpoints (bound to `127.0.0.1`): dashboard `:8501`, API `:8000` (Swagger 
 | [docs/running-locally.md](docs/running-locally.md) | Start, refresh, read the digest, back up, stop; settings and troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | Topology, refresh flow, ingestion and evaluation pipeline, test layers |
 | [docs/scoring.md](docs/scoring.md) | Profile, target titles (Quant first), scoring rules and caps, the 20-posting check, Ollama comparison |
-| [docs/sources.md](docs/sources.md) | Source onboarding: adding and verifying a career page, the 25 active sources |
+| [docs/sources.md](docs/sources.md) | Source onboarding: adding and verifying a career page, which companies are covered |
 | [docs/testing.md](docs/testing.md) | Unit, integration (throwaway Postgres) and live tests, CI |
 | [docs/scheduling_windows.md](docs/scheduling_windows.md) | Daily refresh and backup with Task Scheduler |
 | [docs/setup.md](docs/setup.md), [docs/database_schema.md](docs/database_schema.md) | Setup details, data model |
@@ -100,7 +100,7 @@ to_delete/      archived/superseded files (gitignored), incl. n8n workflows
 **v1.0.0 (local, done)**
 - [x] Backend, scoring, dedup, dashboard, tests
 - [x] Local-first stack with optional Ollama and a `refresh` CLI
-- [x] Verify and activate real company sources: 25 of 35 verified and active (Greenhouse, Lever, Ashby, Workday, Amazon, Atlassian, Jane Street, Optiver)
+- [x] Verify and activate real company sources: 25 of 35 at v1.0.0, since grown to 82 active of 144 (see [CHANGELOG.md](CHANGELOG.md))
 - [x] Load real profile and resume; scoring tuned on 20 read postings (see [docs/scoring.md](docs/scoring.md))
 - [x] End-to-end run against live sites; daily digest, `--since` / `--all` / `--rescore`
 - [x] Unit, integration (throwaway Postgres) and live test layers, plus CI

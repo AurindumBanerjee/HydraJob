@@ -61,6 +61,7 @@ A source is a company career page plus an adapter that knows how to list its job
 | `greenhouse`, `lever`, `ashby` | Public ATS board APIs, including company-hosted boards whose links carry `?gh_jid=` (the id stays in the canonical URL) |
 | `workday` | Workday `cxs` search API, POSTed in pages of 20 (Salesforce, NVIDIA and others) |
 | `json_api` | Company-specific JSON endpoints, set per source in `config_json`: Amazon (amazon.jobs search, paged by offset, qualifications merged into the description), Atlassian (listing feed, every location kept), Jane Street and Optiver (own JSON, offices mapped to city names) |
+| `phenom`, `ripplehire`, `radancy`, `successfactors`, `avature`, RSS and one-company parsers | Platforms and sites without a public ATS API; see [sources.md](sources.md) |
 | `generic_json`, `json_ld`, `generic_html`, `browser_rendered` | Fallbacks; JavaScript-heavy pages stay inactive until Playwright is added (v2) |
 
 Adding a source is covered in [sources.md](sources.md). Endpoints are never guessed: a source is

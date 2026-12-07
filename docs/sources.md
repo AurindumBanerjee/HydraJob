@@ -26,6 +26,11 @@ How HydraJob reads company career pages, which companies work today, and how to 
 | `greenhouse`, `lever`, `ashby` | Public ATS board APIs | 1 |
 | `workday` | `*.myworkdayjobs.com` JSON search (POST, 20 per page) | 1 per 20 jobs |
 | `json_api` | Sites with a known JSON API profile (`JSON_API_PROFILES` in `api_adapters.py`) | 1 or paged |
+| `radancy`, `successfactors`, `avature` | Server-rendered career platforms | paged |
+| `phenom`, `ripplehire` | Platform JSON endpoints; descriptions fetched per job | paged |
+| `sap_careers`, `standard_chartered` | SAP's own site; Standard Chartered's sitemap | paged or 1 |
+| `apple_jobs`, `deshaw`, `alphagrep`, `tiger_analytics`, `phonepe`, `swiggy` | One company each | 1 or paged |
+| `rss_feed`, `wells_fargo_rss`, `zoho_recruit_rss` | RSS feeds | 1 or paged |
 | `generic_json`, `json_ld`, `generic_html` | Pages that embed JSON-LD or plain job links | 1 |
 | `browser_rendered` | Placeholder for JS-only sites. Not used by any active source. | - |
 
@@ -34,22 +39,15 @@ Paged adapters stop at the API's reported total, at a short page, or at a page c
 
 ## Status of the seeded companies
 
-Active (25): Anthropic, OpenAI, IMC, Tower Research Capital, Hudson River Trading, Jump Trading,
-Stripe, Razorpay, Groww, CRED, Coinbase, Meesho, Airbnb, Datadog, MongoDB, Rubrik, Figma, Notion,
-Glean, Sarvam AI, Jane Street, Optiver, Atlassian, Amazon, Salesforce.
+`config/company_sources.yaml` is the record: 144 companies, 82 active as of 2026-12-07. Every
+inactive entry says why in its `notes`. The main reasons:
 
-Inactive, with the reason recorded in `config/company_sources.yaml`:
-
-| Company | Why |
+| Why | Examples |
 |---|---|
-| Google | robots.txt disallows the results page |
-| D. E. Shaw | robots.txt disallows the open-roles page |
-| Meta | robots.txt requires written permission for automated collection; GraphQL app |
-| Quadeye | listings load from `/api/`, which robots.txt disallows |
-| Microsoft | API is allowed by robots.txt but answers 429 |
-| NVIDIA, Adobe, Qualcomm | Workday API works from curl but answers our HTTP client with 429 |
-| Apple | JS-only search, robots.txt unreliable |
-| Google DeepMind | no public ATS board found |
+| robots.txt bans AI agents (listed in `blocked_sites.txt`) | Google, Google DeepMind, Meta, Quadeye, Nomura |
+| The site answers with a bot wall (403, 444, challenge page) | Infosys, TCS, Citadel, American Express, Visa, IBM |
+| Needs a browser, or an adapter feature not built yet | ServiceNow, LatentView, ITC Infotech, Accenture |
+| No India roles, or too large to scan | Two Sigma, Deloitte, PNC, Axis Bank |
 
 Paste individual job URLs for these (Add Job page or the API) to track a specific role.
 

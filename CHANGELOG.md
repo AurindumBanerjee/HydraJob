@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased (after v1.0.0, 2026-12-07)
+
+### Added
+- Company list grown from 35 to 144, 82 of them active.
+- Feed profiles for Oracle HCM, Eightfold and others, and parsers for Radancy, SuccessFactors,
+  Phenom, RippleHire, Avature, RSS feeds, SAP, Standard Chartered, Apple, D. E. Shaw, AlphaGrep,
+  Tiger Analytics, PhonePe and Swiggy.
+- Job descriptions fetched lazily where the list has none (Workday, Phenom, RippleHire, SAP,
+  Standard Chartered), up to 40 per source per scan.
+- `export` command: `companies.txt`, `roles.csv` and `blocked_sites.txt`.
+- "Quant (abroad)" and "Failing repeatedly" digest sections.
+- A 429 is retried once, after 60 s or the site's `Retry-After` (not waited past 5 minutes).
+
+### Changed
+- robots.txt: scans are user-triggered, so only explicit AI-agent bans stop them
+  (`SCRAPE_ROBOTS_MODE=strict` restores full obedience).
+- Python and YAML files are stored with LF endings.
+- Unit tests trimmed.
+
+### Fixed
+- Years written into a job title ("12+ years") now count towards eligibility.
+
+### Known issues
+- Hardware engineering roles (chip design and verification) score like software roles.
+- Many Workday sites answered 429 in the last scan and need a later retry.
+
 ## v1.0.0 (2026-12-07)
 
 The local-first release: scan company career pages, score every job against one profile, and read a

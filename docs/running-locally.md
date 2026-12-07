@@ -152,6 +152,6 @@ the dashboard's Profile and Resumes page; how it turns into scores is in [scorin
 | `Refresh failed ... Is the stack running` | `docker compose up -d`, then `docker compose ps` until all are healthy |
 | Postgres never becomes healthy on a Windows clone | `.gitattributes` keeps `*.sh` as LF; re-clone if the init script has CRLF endings |
 | `401` from the API | `APP_API_KEY` in `.env` differs from what the script or dashboard sends; restart the stack after editing `.env` |
-| A source shows *failed* with HTTP 429 or a robots message | The site is rate limiting or forbids scans. It is skipped, not worked around; try later |
+| A source shows *failed* with HTTP 429 or a robots message | The site is rate limiting or forbids scans. A 429 is retried once; after that the source is skipped, not worked around. The digest lists sources with 3 failures in a row; try later |
 | Digest is empty after the first refresh | Check that sources are active (Career Sources) and that `refresh` printed discovered jobs |
 | Scores look wrong after a profile change | Run `refresh --skip-scan --all --rescore` |
