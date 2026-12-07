@@ -118,3 +118,15 @@ def test_international_is_not_an_internship() -> None:
     )
     assert result.status == "FAIL"
     assert _check("Machine Learning Intern, International Team").status == "PASS"
+
+
+@pytest.mark.parametrize(
+    ("title", "status"),
+    [
+        ("AI Platform Engineering Expert- 12+ years", "FAIL"),
+        ("AI Platform Engineering Specialist- 3- 6 yrs.", "FAIL"),
+        ("Data Engineer (0-2 Years)", "PASS"),
+    ],
+)
+def test_years_written_in_the_title_count(title: str, status: str) -> None:
+    assert _check(title, "Build platforms.").status == status

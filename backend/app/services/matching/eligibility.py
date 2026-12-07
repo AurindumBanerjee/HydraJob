@@ -63,6 +63,11 @@ _SENIOR_TITLE_RE = re.compile(
     r"(?<!\w)(?i:senior|sr\.?|staff|principal|lead|manager|director|head|architect|"
     r"distinguished|vp|experienced)(?!\w)|(?<![\w/])(?:II|III|IV)(?![\w/])",
 )
+# Years written into the title itself: "12+ years", "3- 6 yrs".
+_TITLE_YEARS_RE = re.compile(
+    r"(?<![\w.])(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*(\d{1,2}))?\s*\+?\s*(?:years?|yrs?)(?!\w)",
+    re.IGNORECASE,
+)
 # "Intern", "Interns", "Internship" but not "International".
 _INTERN_RE = re.compile(r"(?<!\w)intern(?:ship)?s?(?!\w)", re.IGNORECASE)
 _TECHNICAL_STAFF_RE = re.compile(r"technical\s+staff", re.IGNORECASE)
@@ -492,6 +497,11 @@ def _parse_experience_bounds(
         if job.max_experience_years is not None:
             parts.append(f"max {job.max_experience_years:g} yrs")
         return job.min_experience_years, job.max_experience_years, ", ".join(parts)
+
+    in_title = _TITLE_YEARS_RE.search(job.title or "")
+    if in_title and not _INTERN_RE.search(job.title or ""):
+        max_y = float(in_title.group(2)) if in_title.group(2) else None
+        return float(in_title.group(1)), max_y, in_title.group(0).strip()
 
     req_source = job.experience_requirement
     if req_source and req_source.strip():
