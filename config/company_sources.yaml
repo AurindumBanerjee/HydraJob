@@ -75,11 +75,11 @@ sources:
     industry: "Technology"
     website: "https://www.apple.com/"
     career_url: "https://jobs.apple.com/"
-    adapter: "browser_rendered"
+    adapter: "apple_jobs"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: jobs.apple.com/en-in/search embeds the results as JSON in the page (191 India roles, 20 per page, no robots.txt). Needs a parser for that embedded JSON; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: jobs.apple.com/en-in/search embeds the results as JSON in the page (191 India roles, 20 per page, no robots.txt). Parsed by the apple_jobs adapter (added 2026-12-07)."
 
   - name: "Atlassian"
     industry: "Technology"
@@ -180,11 +180,11 @@ sources:
     industry: "Quantitative Finance"
     website: "https://www.deshaw.com/"
     career_url: "https://www.deshaw.com/careers"
-    adapter: "browser_rendered"
+    adapter: "deshaw"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: /careers/open-roles is server-rendered HTML (99 jobs, none in India right now; New York 83, Denver 7, London 5). Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: /careers/open-roles is server-rendered HTML (99 jobs, none in India right now; New York 83, Denver 7, London 5). Parsed by the deshaw adapter (added 2026-12-07)."
 
   - name: "Optiver"
     industry: "Quantitative Finance"
@@ -649,61 +649,61 @@ sources:
     industry: "Healthcare"
     website: "https://www.unitedhealthgroup.com"
     career_url: "https://careers.unitedhealthgroup.com/search-jobs/India/"
-    adapter: "generic_html"
+    adapter: "radancy"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: Radancy site, server-rendered: 197 India results, 15 per page (?p=N untested). Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: Radancy site, server-rendered: 197 India results, 15 per page (?p=N untested). Parsed by the radancy adapter (added 2026-12-07)."
 
   - name: "Intuit"
     industry: "Technology"
     website: "https://www.intuit.com"
     career_url: "https://jobs.intuit.com/search-jobs/India"
-    adapter: "generic_html"
+    adapter: "radancy"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: Radancy site: 24 India results. Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: Radancy site: 24 India results. Parsed by the radancy adapter (added 2026-12-07)."
 
   - name: "Synopsys"
     industry: "Technology"
     website: "https://www.synopsys.com"
     career_url: "https://careers.synopsys.com/search-jobs/India"
-    adapter: "generic_html"
+    adapter: "radancy"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: Radancy site: 265 India results. Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: Radancy site: 265 India results. Parsed by the radancy adapter (added 2026-12-07)."
 
   - name: "ExxonMobil"
     industry: "Energy"
     website: "https://corporate.exxonmobil.com"
     career_url: "https://jobs.exxonmobil.com/search/?q=&locationsearch=India"
-    adapter: "generic_html"
+    adapter: "successfactors"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: SuccessFactors site, server-rendered: 126 India results, 25 per page (&startrow=). Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: SuccessFactors site, server-rendered: 126 India results, 25 per page (&startrow=). Parsed by the successfactors adapter (added 2026-12-07)."
 
   - name: "EY GDS"
     industry: "Consulting"
     website: "https://www.ey.com"
     career_url: "https://careers.ey.com/ey/search/?q=data&locationsearch=India"
-    adapter: "generic_html"
+    adapter: "successfactors"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: SuccessFactors site: 2463 results for 'data'; India filter not confirmed. Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: SuccessFactors site: 2463 results for 'data'; India filter not confirmed. Parsed by the successfactors adapter (added 2026-12-07)."
 
   - name: "Tiger Analytics"
     industry: "Consulting"
     website: "https://www.tigeranalytics.com"
     career_url: "https://www.tigeranalytics.com/about-us/current-openings/"
-    adapter: "generic_html"
+    adapter: "tiger_analytics"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: Server-rendered page, 159 jobs of which about 10 in India. Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: Server-rendered page, 159 jobs of which about 10 in India. Parsed by the tiger_analytics adapter (added 2026-12-07)."
 
   - name: "Thoughtworks"
     industry: "Technology"
@@ -1310,31 +1310,31 @@ sources:
     industry: "Asset Management"
     website: "https://www.blackrock.com"
     career_url: "https://careers.blackrock.com/search-jobs"
-    adapter: "generic_html"
+    adapter: "radancy"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: TalentBrew site: /search-jobs/results returns JSON holding an HTML fragment, 41 India matches (some false). Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: TalentBrew site: /search-jobs/results returns JSON holding an HTML fragment, 41 India matches (some false). Parsed by the radancy adapter (added 2026-12-07)."
 
   - name: "Charles Schwab"
     industry: "Banking"
     website: "https://www.schwab.com"
     career_url: "https://www.schwabjobs.com/search-jobs"
-    adapter: "generic_html"
+    adapter: "radancy"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: TalentBrew site: 15 India matches (Hyderabad). Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: TalentBrew site: 15 India matches (Hyderabad). Parsed by the radancy adapter (added 2026-12-07)."
 
   - name: "AlphaGrep"
     industry: "Quantitative Finance"
     website: "https://alpha-grep.com"
     career_url: "https://alpha-grep.com/career/"
-    adapter: "generic_html"
+    adapter: "alphagrep"
     verified: true
-    active: false
-    status: "NEEDS_CONFIGURATION"
-    notes: "Checked 2026-12-07: Static HTML list of 14 jobs, about 10 in India. Needs an HTML list parser; inactive until then."
+    active: true
+    status: "READY"
+    notes: "Checked 2026-12-07: Static HTML list of 14 jobs, about 10 in India. Parsed by the alphagrep adapter (added 2026-12-07)."
 
   - name: "Mastercard"
     industry: "Payments"

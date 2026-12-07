@@ -1,6 +1,10 @@
 """Safe scraping, URL canonicalization, extractors, adapters, deduplication, and rate limiting."""
 
-from app.services.scraping import api_adapters  # noqa: F401  (registers workday, json_api)
+from app.services.scraping import (
+    api_adapters,  # noqa: F401  (registers workday, json_api)
+    html_list_adapters,  # noqa: F401  (radancy, successfactors)
+    site_adapters,  # noqa: F401  (apple_jobs, deshaw, alphagrep, ...)
+)
 from app.services.scraping.adapters import (
     ADAPTER_REGISTRY,
     AdapterInspectionResult,
