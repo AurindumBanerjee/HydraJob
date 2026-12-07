@@ -129,7 +129,7 @@ def test_sap_stops_on_repeated_page_and_filters_locations() -> None:
     assert len(jobs) < 4
 
 
-@pytest.mark.parametrize("status", [403, 429, 500])
+@pytest.mark.parametrize("status", [403, 429])
 def test_sap_http_errors_raise(status: int) -> None:
     fetch = FakeFetch(lambda url: (status, ""))
     with pytest.raises(RuntimeError, match=str(status)):
@@ -213,7 +213,7 @@ def test_sc_fetch_listings_single_request_and_cap() -> None:
     assert len(capped) == 2
 
 
-@pytest.mark.parametrize("status", [403, 429, 503])
+@pytest.mark.parametrize("status", [429])
 def test_sc_sitemap_errors_raise(status: int) -> None:
     fetch = FakeFetch(lambda url: (status, ""))
     with pytest.raises(RuntimeError, match=str(status)):

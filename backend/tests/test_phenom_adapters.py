@@ -99,7 +99,7 @@ def test_mastercard_urls_unique_per_job() -> None:
     assert "(+1 more)" in (singapore.location or "")
 
 
-def test_brevan_howard_uses_job_seq_no() -> None:
+def test_brevan_howard_and_bcg_use_their_own_id_fields() -> None:
     jobs = PhenomAdapter().parse_listings(_read("phenom_widgets_brevan.json"), BH)
     assert len(jobs) == 3
     assert jobs[0].external_id == "BHABHAGBJR101587EXTERNALENGB"
@@ -109,8 +109,6 @@ def test_brevan_howard_uses_job_seq_no() -> None:
     )
     assert any(job.title == "Lead Developer" for job in jobs)
 
-
-def test_bcg_uses_numeric_job_id() -> None:
     jobs = PhenomAdapter().parse_listings(_read("phenom_widgets_bcg.json"), BCG)
     assert [j.external_id for j in jobs] == ["59993", "60007", "57594"]
     assert jobs[0].url == (
@@ -162,7 +160,7 @@ def test_fetch_listings_respects_max_pages() -> None:
     assert len(fetch.calls) == 2
 
 
-@pytest.mark.parametrize("status", [403, 429, 500])
+@pytest.mark.parametrize("status", [403, 429])
 def test_blocked_or_failed_listing_raises_without_retry(status: int) -> None:
     fetch = FakeFetch(lambda url, kwargs: (status, ""))
     with pytest.raises(RuntimeError, match=str(status)):

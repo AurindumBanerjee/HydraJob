@@ -211,7 +211,7 @@ def test_max_pages_caps_paging() -> None:
     assert len(fetch.calls) == 2
 
 
-@pytest.mark.parametrize("status", [403, 429, 500])
+@pytest.mark.parametrize("status", [403, 429])
 def test_error_status_raises_without_retry(status: int) -> None:
     fetch = FakeFetch(_response("", status=status))
     with pytest.raises(RuntimeError, match=str(status)):

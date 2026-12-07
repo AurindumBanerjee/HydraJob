@@ -67,8 +67,6 @@ def test_markdown_digest_sections_and_escaping() -> None:
     assert "Senior SWE" not in text  # ineligible roles are counted, not listed
     assert "## Sources that failed" in text and "Bad: HTTP 500" in text
 
-
-def test_digest_with_nothing_new() -> None:
     text = cli.render_markdown_digest(
         scored=[], companies=COMPANIES, runs=[], since=None, top=5, today=date(2026, 12, 6)
     )
@@ -143,102 +141,98 @@ def _run_refresh(monkeypatch: pytest.MonkeyPatch, api: FakeApi, **kwargs: Any) -
     cli.refresh("http://test", use_ollama=False, top=5, timeout=5, **kwargs)
 
 
-def test_default_refresh_uses_the_last_refresh_and_records_itself(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_refresh_cutoff_and_marking(monkeypatch: pytest.MonkeyPatch) -> None:
     api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
-    _run_refresh(monkeypatch, api)
+    _run_refresh(monkeypatch, api)  # default: since the last refresh, then records itself
     assert api.new_jobs_params["since"].startswith("2026-12-05T08:00:00")
     assert api.marked is not None and api.marked["since"].startswith("2026-12-05T08:00:00")
 
-
-def test_first_refresh_reports_everything(monkeypatch: pytest.MonkeyPatch) -> None:
-    api = FakeApi(last_refresh_at=None)
+    api = FakeApi(last_refresh_at=None)  # first refresh reports everything
     _run_refresh(monkeypatch, api)
     assert api.new_jobs_params == {"all": "true", "limit": "200", "offset": "0"}
     assert api.marked == {"since": None}
 
-
-def test_look_backs_do_not_move_the_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
-    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
+    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")  # look-backs do not move the cutoff
     _run_refresh(monkeypatch, api, since=cli.parse_since("2026-11-01"))
-    assert api.new_jobs_params["since"].startswith("2026-11-0")
-    assert api.marked is None
-
+    assert api.new_jobs_params["since"].startswith("2026-11-0") and api.marked is None
     _run_refresh(monkeypatch, api, all_jobs=True)
-    assert api.new_jobs_params["all"] == "true"
-    assert api.marked is None
+    assert api.new_jobs_params["all"] == "true" and api.marked is None
 
-
-def test_a_refresh_where_every_source_failed_does_not_record_itself(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
     api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z", scan_status="FAILED")
-    _run_refresh(monkeypatch, api)
+    _run_refresh(monkeypatch, api)  # every source failed: nothing recorded
     assert api.marked is None
 
 
-def test_markdown_refresh_writes_the_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    target = tmp_path / "digests" / "today.md"
-    api = FakeApi(last_refresh_at=None)
-    _run_refresh(monkeypatch, api, output_format="markdown", out=str(target))
-    assert "# HydraJob digest" in target.read_text(encoding="utf-8")
+def test_markdown_digest_listing_rules() -> None:
+    def render(scored: list) -> str:
+        return cli.render_markdown_digest(
+            scored=scored, companies=COMPANIES, runs=[], since=None, top=10, today=date(2026, 12, 6)
+        )
 
-
-def test_identical_openings_collapse_to_one_row_with_a_count() -> None:
-    scored = [
-        (_job("1", "Associate Consultant"), _evaluation(70)),
-        (_job("2", "Associate Consultant"), _evaluation(70)),
-        (_job("3", "Associate Consultant", location="Pune"), _evaluation(70)),
-    ]
-    text = cli.render_markdown_digest(
-        scored=scored, companies=COMPANIES, runs=[], since=None, top=10, today=date(2026, 12, 6)
+    text = render(
+        [
+            (_job("1", "Associate Consultant"), _evaluation(70)),
+            (_job("2", "Associate Consultant"), _evaluation(70)),
+            (_job("3", "Associate Consultant", location="Pune"), _evaluation(70)),
+        ]
     )
-    assert text.count("Associate Consultant") == 2  # Bengaluru (x2) and Pune
-    assert "(x2)" in text
+    assert text.count("Associate Consultant") == 2 and "(x2)" in text  # identical openings collapse
     assert "Worth a look (2 of 2)" in text
 
+    text = render(
+        [
+            (_job("1", "ML Engineer"), {**_evaluation(88), "recommendation": "HIGH_PRIORITY"}),
+            (_job("2", "HR Intern"), {**_evaluation(54), "recommendation": "LOW_RELEVANCE"}),
+        ]
+    )
+    assert "ML Engineer" in text and "HR Intern" not in text and "1 low relevance" in text
 
-def test_low_relevance_roles_are_counted_not_listed() -> None:
-    scored = [
-        (_job("1", "ML Engineer"), {**_evaluation(88), "recommendation": "HIGH_PRIORITY"}),
-        (_job("2", "HR Intern"), {**_evaluation(54), "recommendation": "LOW_RELEVANCE"}),
+    vague = [
+        "Core academic and experience eligibility requirements are missing from the posting.",
+        "Missing/unconfirmed skills: Kubernetes.",
     ]
-    text = cli.render_markdown_digest(
-        scored=scored, companies=COMPANIES, runs=[], since=None, top=10, today=date(2026, 12, 6)
-    )
-    assert "ML Engineer" in text and "HR Intern" not in text
-    assert "1 low relevance" in text
+    assert cli._flags(_evaluation(70, "UNCERTAIN", concerns=vague)) == vague[1]
 
 
-def test_generic_vagueness_notes_are_not_shown_as_flags() -> None:
-    evaluation = _evaluation(
-        70,
-        "UNCERTAIN",
-        concerns=[
-            "Core academic and experience eligibility requirements are missing from the posting.",
-            "Missing/unconfirmed skills: Kubernetes.",
-        ],
-    )
-    assert cli._flags(evaluation) == "Missing/unconfirmed skills: Kubernetes."
-
-
-def test_skip_scan_reports_stored_jobs_and_does_not_record_a_refresh(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_skip_scan_and_rescore(monkeypatch: pytest.MonkeyPatch) -> None:
     api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
     scans: list[str] = []
+    posted: list[str] = []
     original = api.handle
 
     def spy(request: httpx.Request) -> httpx.Response:
-        if "scan-source" in request.url.path:
-            scans.append(request.url.path)
+        path = request.url.path
+        if "scan-source" in path:
+            scans.append(path)
+        if path.endswith("/evaluations"):
+            return httpx.Response(200, json={"items": [_evaluation(50)], "total": 1})
+        if path.endswith("/evaluate"):
+            posted.append(path)
         return original(request)
 
     api.handle = spy  # type: ignore[method-assign]
     _run_refresh(monkeypatch, api, skip_scan=True)
-    assert scans == []
-    assert api.marked is None
+    assert scans == [] and api.marked is None  # stored jobs reported, no refresh recorded
+    assert posted == []  # a stored evaluation is reused
+
+    _run_refresh(monkeypatch, api, skip_scan=True, rescore=True)
+    assert len(posted) == 1
+
+
+def test_markdown_output_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    target = tmp_path / "digests" / "today.md"
+    _run_refresh(
+        monkeypatch, FakeApi(last_refresh_at=None), output_format="markdown", out=str(target)
+    )
+    assert "# HydraJob digest" in target.read_text(encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path / "digests")
+    assert (
+        _main_with_fake_api(monkeypatch, FakeApi(last_refresh_at=None), ["--format", "markdown"])
+        == 0
+    )
+    written = list((tmp_path / "digests" / "digests").glob("*.md"))
+    assert len(written) == 1 and written[0].stem == f"{date.today():%Y-%m-%d}"
 
 
 def _main_with_fake_api(monkeypatch: pytest.MonkeyPatch, api: FakeApi, argv: list[str]) -> int:
@@ -251,61 +245,23 @@ def _main_with_fake_api(monkeypatch: pytest.MonkeyPatch, api: FakeApi, argv: lis
     return cli.main(["refresh", "--api", "http://test", *argv])
 
 
-def test_command_line_since_all_and_default_reach_the_right_cutoff(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
-    assert _main_with_fake_api(monkeypatch, api, ["--since", "2026-11-20"]) == 0
-    assert api.new_jobs_params["since"].startswith("2026-11-2")
-    assert api.marked is None
-
-    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
-    assert _main_with_fake_api(monkeypatch, api, ["--all"]) == 0
-    assert api.new_jobs_params["all"] == "true" and api.marked is None
-
-    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
-    assert _main_with_fake_api(monkeypatch, api, []) == 0
-    assert api.marked is not None
-
-
-def test_command_line_rejects_since_with_all_and_bad_dates(
+def test_command_line_cutoffs_and_bad_arguments(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    def run(argv: list[str]) -> FakeApi:
+        api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
+        assert _main_with_fake_api(monkeypatch, api, argv) == 0
+        return api
+
+    api = run(["--since", "2026-11-20"])
+    assert api.new_jobs_params["since"].startswith("2026-11-2") and api.marked is None
+    api = run(["--all"])
+    assert api.new_jobs_params["all"] == "true" and api.marked is None
+    assert run([]).marked is not None
+
     api = FakeApi(last_refresh_at=None)
     with pytest.raises(SystemExit):
         _main_with_fake_api(monkeypatch, api, ["--since", "2026-11-20", "--all"])
     with pytest.raises(SystemExit):
         _main_with_fake_api(monkeypatch, api, ["--since", "last tuesday"])
     assert "not a date" in capsys.readouterr().err
-
-
-def test_command_line_markdown_output_defaults_to_a_dated_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    api = FakeApi(last_refresh_at=None)
-    assert _main_with_fake_api(monkeypatch, api, ["--format", "markdown"]) == 0
-    written = list((tmp_path / "digests").glob("*.md"))
-    assert len(written) == 1 and written[0].stem == f"{date.today():%Y-%m-%d}"
-
-
-def test_rescore_evaluates_again_instead_of_reusing_stored_evaluations(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    api = FakeApi(last_refresh_at=None)
-    posted: list[str] = []
-    original = api.handle
-
-    def spy(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/evaluations"):
-            return httpx.Response(200, json={"items": [_evaluation(50)], "total": 1})
-        if request.url.path.endswith("/evaluate"):
-            posted.append(request.url.path)
-        return original(request)
-
-    api.handle = spy  # type: ignore[method-assign]
-    _run_refresh(monkeypatch, api, skip_scan=True)
-    assert posted == []  # a stored evaluation exists, so it is reused
-
-    _run_refresh(monkeypatch, api, skip_scan=True, rescore=True)
-    assert len(posted) == 1

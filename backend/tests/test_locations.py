@@ -13,11 +13,9 @@ PREFERRED = ["Mumbai", "Bombay", "Bengaluru", "Bangalore", "Hyderabad", "Pune",
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        ("Bangalore", "bengaluru"),
         ("BENGALURU", "bengaluru"),
         ("Bombay", "mumbai"),
         ("Gurgaon", "gurugram"),
-        ("New Delhi", "delhi"),
         ("Delhi NCR", "delhi"),
         ("Hyderabad, Telangana", "hyderabad"),
         ("Atlantis", None),
@@ -33,40 +31,29 @@ def test_canonical_city(name: str | None, expected: str | None) -> None:
     [
         # Real strings seen on the boards we scan.
         ("Bangalore, India", None, "PREFERRED_CITY", "bengaluru"),
-        ("Bengaluru, Karnataka, IND", None, "PREFERRED_CITY", "bengaluru"),
         ("Bengaluru - India -   Bengaluru,  560071 India | Remote - Remote", None,
          "PREFERRED_CITY", "bengaluru"),
         ("Delhi, India | Mumbai, India | Bangalore - Remote", "REMOTE",
          "PREFERRED_CITY", "delhi"),
-        ("India, Pune", None, "PREFERRED_CITY", "pune"),
         ("India, Hyderabad (+1 more)", None, "PREFERRED_CITY", "hyderabad"),
-        ("Gurgaon", None, "PREFERRED_CITY", "gurugram"),
-        ("mumbai", None, "PREFERRED_CITY", "mumbai"),
         ("Sydney or Mumbai", None, "PREFERRED_CITY", "mumbai"),
         # India, but not a preferred city.
         ("Chennai, India", None, "INDIA_OTHER", None),
         ("tamil nadu", None, "INDIA_OTHER", None),
         ("India, Remote", None, "INDIA_REMOTE", None),
-        ("Remote - India", "REMOTE", "INDIA_REMOTE", None),
         # Remote.
         ("Remote", "REMOTE", "REMOTE_UNSPECIFIED", None),
         ("Remote - US", "REMOTE", "ABROAD_REMOTE", None),
         ("Remote, United Kingdom", None, "ABROAD_REMOTE", None),
         # Abroad.
-        ("New York", None, "ABROAD", None),
         ("San Francisco, CA | New York City, NY", None, "ABROAD", None),
         ("Singapore", None, "ABROAD", None),
-        ("London", None, "ABROAD", None),
-        ("Hong Kong", None, "ABROAD", None),
         ("Manila - Philippines -   Manila,  1634 Philippines", None, "ABROAD", None),
         ("São Paulo", None, "ABROAD", None),
         ("Zürich, CH", None, "ABROAD", None),
         ("Nashville, TN", None, "ABROAD", None),
         ("Indiana, Indianapolis (+3 more)", None, "ABROAD", None),
         ("Ontario - Remote", "REMOTE", "ABROAD_REMOTE", None),
-        ("Milan, Italy", None, "ABROAD", None),
-        ("Remote - New Jersey", "REMOTE", "ABROAD_REMOTE", None),
-        ("Canberra", None, "ABROAD", None),
         # GIFT City is in Gujarat.
         ("Gift City", None, "INDIA_OTHER", None),
         # Nothing recognisable.

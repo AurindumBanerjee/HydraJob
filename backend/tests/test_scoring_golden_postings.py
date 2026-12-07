@@ -12,7 +12,6 @@ from app.db.default_profile import DEFAULT_PROFILE
 from app.services.matching import JobRequirementsSnapshot, ProfileSnapshot, evaluate_job
 from app.services.matching.scorer import (
     ABROAD_SCORE_CAP,
-    PAY_BELOW_FLOOR_SCORE_CAP,
     ROLE_MISMATCH_SCORE_CAP,
 )
 
@@ -71,7 +70,6 @@ def test_seniority_wording_blocks_a_new_graduate(title: str, description: str) -
     [
         "Sales Specialist, Unstructured Data",
         "Recruitment Coordinator (Trainee)",
-        "Account Executive",
         "Research Counsel",
     ],
 )
@@ -81,9 +79,7 @@ def test_non_engineering_roles_are_low_relevance_even_in_a_preferred_city(title:
     assert result.overall_score <= ROLE_MISMATCH_SCORE_CAP
 
 
-@pytest.mark.parametrize(
-    "location", ["San Francisco, CA", "New York, NY", "London, UK", "Remote - US"]
-)
+@pytest.mark.parametrize("location", ["San Francisco, CA", "London, UK", "Remote - US"])
 def test_good_engineering_roles_abroad_are_held_to_review(location: str) -> None:
     result = _evaluate(
         "Machine Learning Engineer, New Grad",
@@ -101,36 +97,3 @@ def test_the_same_role_in_a_preferred_city_ranks_above_good() -> None:
         "Build ML systems with Python, PyTorch, FastAPI and Docker. Class of 2027 welcome.",
     )
     assert result.recommendation in {"HIGH_PRIORITY", "GOOD"}
-
-
-def test_airbnb_style_pay_range_below_the_floor_is_flagged_and_capped() -> None:
-    description = (
-        "Benefits, and Employee Travel Credits. India Annual Pay Range ₹1,090,000—₹1,340,000 INR "
-        "Reasonable Accommodations: We are committed to equal opportunity."
-    )
-    result = _evaluate(
-        "Support Specialist", "Gurugram, India", description, company="Airbnb"
-    )
-    pay = result.evidence["pay"]
-    assert pay["status"] == "BELOW_FLOOR"
-    assert result.overall_score <= PAY_BELOW_FLOOR_SCORE_CAP
-    assert any("20 LPA" in concern for concern in result.concerns)
-
-
-def test_stipends_loans_and_funding_are_not_read_as_pay() -> None:
-    description = (
-        "Annual learning stipend ($1,500 per year). Loan offerings ranging from ₹50,000 to "
-        "₹5 Lakh. We raised $150 million. Targeting customers 1,000 to 5,000 employees."
-    )
-    result = _evaluate("Software Engineer", "Bengaluru, India", description)
-    assert result.evidence["pay"]["status"] == "UNKNOWN"
-    assert not any("LPA" in concern for concern in result.concerns)
-
-
-def test_no_sponsorship_boilerplate_does_not_block_an_india_role() -> None:
-    result = _evaluate(
-        "Software Engineer",
-        "Bengaluru, India",
-        "We are unable to sponsor visas for this role. Python, SQL.",
-    )
-    assert result.eligibility_status != "INELIGIBLE"

@@ -42,26 +42,14 @@ def _job(location: str, **extra) -> JobRequirementsSnapshot:
     )
 
 
-def test_preferred_city_scores_high_and_is_not_capped() -> None:
-    result = evaluate_job(profile=_profile(), job=_job("Bengaluru, India"))
-    assert result.overall_score > ABROAD_SCORE_CAP
-    assert result.component_scores.location == 100
-
-
-def test_onsite_abroad_is_held_to_review() -> None:
-    result = evaluate_job(profile=_profile(), job=_job("San Francisco, CA, United States"))
-    assert result.overall_score <= ABROAD_SCORE_CAP
-    assert result.recommendation not in {"HIGH_PRIORITY", "GOOD"}
-
-
-def test_remote_for_another_country_is_held_to_review() -> None:
-    result = evaluate_job(profile=_profile(), job=_job("Remote - US"))
-    assert result.overall_score <= ABROAD_SCORE_CAP
-
-
-def test_remote_india_is_not_capped() -> None:
-    result = evaluate_job(profile=_profile(), job=_job("Remote - India"))
-    assert result.overall_score > ABROAD_SCORE_CAP
+def test_india_roles_are_not_capped_but_abroad_roles_are_held_to_review() -> None:
+    for location in ("Bengaluru, India", "Remote - India"):
+        result = evaluate_job(profile=_profile(), job=_job(location))
+        assert result.overall_score > ABROAD_SCORE_CAP, location
+    for location in ("San Francisco, CA, United States", "Remote - US"):
+        result = evaluate_job(profile=_profile(), job=_job(location))
+        assert result.overall_score <= ABROAD_SCORE_CAP, location
+        assert result.recommendation not in {"HIGH_PRIORITY", "GOOD"}, location
 
 
 def test_pay_below_the_floor_is_capped_and_flagged() -> None:

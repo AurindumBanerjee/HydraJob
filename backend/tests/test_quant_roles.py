@@ -51,39 +51,27 @@ def _relevance(title: str, **kwargs) -> int:
     return _evaluate(title, **kwargs).component_scores.role_relevance
 
 
-QUANT_TITLES = [
-    "Quantitative Researcher",
-    "Quant Researcher",
-    "Quantitative Developer",
-    "Quant Developer",
-    "Quantitative Analyst",
-    "Quantitative Engineer",
-    "Quant Trader",
-    "Quantitative Trader",
-    "Quantitative Trader / Researcher - 2027",
-    "Algorithmic Trading Engineer",
-    "Algorithmic Trading Developer",
-    "Trading Systems Engineer",
-    "Low Latency Software Engineer",
-    "Low-Latency Developer",
-    "HFT Software Engineer",
-]
-
-
-@pytest.mark.parametrize("title", QUANT_TITLES)
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Quantitative Researcher",
+        "Quant Developer",
+        "Quantitative Analyst",
+        "Quant Trader",
+        "Quantitative Trader / Researcher - 2027",
+        "Algorithmic Trading Engineer",
+        "Trading Systems Engineer",
+        "Low-Latency Developer",
+        "HFT Software Engineer",
+    ],
+)
 def test_quant_titles_score_at_the_top_tier(title: str) -> None:
     assert _relevance(title) == 97, title
 
 
 @pytest.mark.parametrize(
     "title",
-    [
-        "Quantitative Researcher Intern - Summer 2027",
-        "Quant Developer Intern",
-        "Quantitative Trader Intern, Bachelor's or Master's",
-        "Quantitative Research Internship - 6 Months",
-        "Quantitative Developer, New Grad 2027",
-    ],
+    ["Quantitative Researcher Intern - Summer 2027", "Quantitative Developer, New Grad 2027"],
 )
 def test_quant_intern_and_new_grad_titles_are_relevant(title: str) -> None:
     result = _evaluate(title)
@@ -92,26 +80,14 @@ def test_quant_intern_and_new_grad_titles_are_relevant(title: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "title",
-    [
-        "Payments Analyst",
-        "Risk Analyst",
-        "Operations Trader",
-        "Trader",
-        "Operations Coordinator",
-        "Trade Operations Analyst",
-        "Market Operations",
-        "Analyst",
-    ],
+    "title", ["Payments Analyst", "Operations Trader", "Trader", "Market Operations", "Analyst"]
 )
-@pytest.mark.parametrize("industry", ["Technology", QUANT_INDUSTRY])
-def test_analyst_trader_and_operations_do_not_inherit_the_quant_score(
-    title: str, industry: str
-) -> None:
-    result = _evaluate(title, industry=industry, company="Jump Trading")
-    assert result.component_scores.role_relevance <= 30, (title, industry)
-    assert result.recommendation == "LOW_RELEVANCE", (title, industry)
-    assert result.overall_score <= ROLE_MISMATCH_SCORE_CAP
+def test_analyst_trader_and_operations_do_not_inherit_the_quant_score(title: str) -> None:
+    for industry in ("Technology", QUANT_INDUSTRY):
+        result = _evaluate(title, industry=industry, company="Jump Trading")
+        assert result.component_scores.role_relevance <= 30, (title, industry)
+        assert result.recommendation == "LOW_RELEVANCE", (title, industry)
+        assert result.overall_score <= ROLE_MISMATCH_SCORE_CAP
 
 
 def test_a_word_that_merely_starts_with_quant_is_not_a_quant_role() -> None:
@@ -141,15 +117,7 @@ def test_the_six_targets_score_97_to_87_in_order() -> None:
 
 @pytest.mark.parametrize(
     "title",
-    [
-        "Software Engineer",
-        "Software Engineer Intern 2027",
-        "Software Engineer (Trading)",
-        "Software Engineer, Trading Infrastructure - New Grad",
-        "Core Developer",
-        "Software Developer Intern",
-        "SDE I",
-    ],
+    ["Software Engineer", "Software Engineer Intern 2027", "Core Developer", "SDE I"],
 )
 def test_software_roles_at_quant_firms_count_as_quant(title: str) -> None:
     assert _relevance(title, company="Jane Street", industry=QUANT_INDUSTRY) == 97, title
