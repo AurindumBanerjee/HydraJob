@@ -113,6 +113,7 @@ class JobRequirementsSnapshot(BaseModel):
     job_id: str | int | None = None
     title: str
     company: str | None = None
+    company_industry: str | None = None  # e.g. "Quantitative Finance"; marks quant firms
     description: str | None = None
     location: str | None = None
     country: str | None = None

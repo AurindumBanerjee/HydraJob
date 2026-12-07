@@ -53,11 +53,14 @@ def resume_snapshots(resumes: Iterable[Any]) -> list[ResumeSnapshot]:
     ]
 
 
-def job_snapshot(job: Any, company_name: str | None) -> JobRequirementsSnapshot:
+def job_snapshot(
+    job: Any, company_name: str | None, company_industry: str | None = None
+) -> JobRequirementsSnapshot:
     return JobRequirementsSnapshot(
         job_id=str(job.id),
         title=job.title,
         company=company_name,
+        company_industry=company_industry,
         description=job.description,
         location=job.location,
         country=job.country,

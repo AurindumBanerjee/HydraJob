@@ -32,8 +32,9 @@ def _evaluate(title: str, location: str = "Bengaluru, India", **extra):
     return evaluate_job(profile=_profile(), job=job)
 
 
-def test_target_titles_are_the_five_in_order_of_preference() -> None:
+def test_target_titles_are_the_six_in_order_of_preference() -> None:
     assert DEFAULT_PROFILE["preferred_roles"] == [
+        "Quant",
         "Machine Learning Engineer",
         "AI Engineer",
         "Software Engineer",
@@ -101,6 +102,7 @@ def test_earlier_titles_score_higher_than_later_ones() -> None:
     by_title = {
         title: _evaluate(title).component_scores.role_relevance
         for title in (
+            "Quantitative Researcher",
             "Machine Learning Engineer",
             "AI Engineer",
             "Software Engineer",
@@ -108,9 +110,7 @@ def test_earlier_titles_score_higher_than_later_ones() -> None:
             "Data Scientist",
         )
     }
-    assert list(by_title.values()) == sorted(by_title.values(), reverse=True)
-    assert len(set(by_title.values())) == 5
-    assert min(by_title.values()) >= 85
+    assert list(by_title.values()) == [97, 95, 93, 91, 89, 87]
 
 
 def test_variants_match_whole_words_only() -> None:
@@ -179,9 +179,3 @@ def test_analyst_alone_is_not_a_data_analyst(title: str) -> None:
 )
 def test_the_data_analyst_title_still_matches_with_other_words_around_it(title: str) -> None:
     assert _evaluate(title).component_scores.role_relevance >= 85, title
-
-
-def test_quant_titles_get_only_the_technical_floor_not_a_title_match() -> None:
-    # Quant roles are not among the five target titles; they are technical enough to stay
-    # visible (floor) but do not score as a match.
-    assert _evaluate("Quantitative Analyst").component_scores.role_relevance <= 60

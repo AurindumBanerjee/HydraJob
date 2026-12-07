@@ -469,7 +469,9 @@ async def evaluate_job_and_create_tasks(
 
     profile_snap = profile_snapshot(profile)
     resume_snaps = resume_snapshots(resume_rows)
-    job_snap = job_snapshot(job, company.name if company else None)
+    job_snap = job_snapshot(
+        job, company.name if company else None, company.industry if company else None
+    )
 
     result = await aevaluate_job(
         profile=profile_snap,

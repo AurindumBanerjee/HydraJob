@@ -146,5 +146,5 @@ def test_data_or_research_alone_do_not_make_a_role_relevant() -> None:
         evaluate_job(
             profile=profile, job=_titled("Data Scientist, Ads")
         ).component_scores.role_relevance
-        == 95
+        == 97
     )

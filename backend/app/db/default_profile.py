@@ -75,9 +75,11 @@ DEFAULT_PROFILE: dict[str, Any] = {
         "Data Structures",
         "Algorithms",
     ],
-    # In order of preference. Close variants (SDE, Software Developer, ML Engineer, Applied
-    # Scientist, GenAI Engineer, Data Engineer) count as the same title; see scorer.ROLE_VARIANTS.
+    # In order of preference (scores 97, 95, 93, 91, 89, 87). Close variants (SDE, Software
+    # Developer, ML Engineer, Applied Scientist, GenAI Engineer, Data Engineer) count as the same
+    # title; see scorer.ROLE_VARIANTS. "Quant" is matched by app/services/matching/quant.py.
     "preferred_roles": [
+        "Quant",
         "Machine Learning Engineer",
         "AI Engineer",
         "Software Engineer",

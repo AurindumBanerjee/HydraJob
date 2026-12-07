@@ -16,6 +16,7 @@ from app.services.matching.eligibility import (
     ResumeSnapshot,
     evaluate_eligibility,
 )
+from app.services.matching.quant import QUANT_ROLE, firm_bonus, is_quant_role
 from app.services.matching.salary import assess_pay
 from app.services.scraping.extractors import extract_skills_from_text
 
@@ -58,7 +59,8 @@ ROLE_VARIANTS: dict[str, tuple[str, ...]] = {
 }
 # Preferred roles are listed in order of preference: the first scores ROLE_MATCH_SCORE and each
 # later one ROLE_RANK_STEP less, never below ROLE_MATCH_FLOOR. A match is still a match.
-ROLE_MATCH_SCORE = 95
+# "Quant" is matched by quant.py (specific titles, and software roles at quant firms).
+ROLE_MATCH_SCORE = 97
 ROLE_RANK_STEP = 2
 ROLE_MATCH_FLOOR = 85
 
@@ -397,9 +399,16 @@ def _score_role_relevance(profile: ProfileSnapshot, job: JobRequirementsSnapshot
     best_overlap = 0.0
     for rank, role in enumerate(profile.preferred_roles):
         role_lower = role.lower()
+        if role_lower.strip() == QUANT_ROLE:
+            # Quant-specific titles only: no substring or word-overlap rule, so "Payments
+            # Analyst" or "Operations Trader" never inherit the quant score.
+            if is_quant_role(job.title, job.company_industry):
+                return max(ROLE_MATCH_FLOOR, ROLE_MATCH_SCORE - ROLE_RANK_STEP * rank)
+            continue
         if (
             role_lower in title_lower
-            or title_lower in role_lower
+            # A one-word title ("Analyst", "Engineer") says too little to match a whole role.
+            or (" " in title_lower and title_lower in role_lower)
             or _has_role_variant(title_lower, role_lower)
         ):
             return max(ROLE_MATCH_FLOOR, ROLE_MATCH_SCORE - ROLE_RANK_STEP * rank)
@@ -528,7 +537,9 @@ def evaluate_job(
         role_relevance=r_score,
         location=l_score,
     )
-    raw_score = compute_weighted_score(components)
+    wants_quant = any(role.lower().strip() == QUANT_ROLE for role in profile.preferred_roles)
+    quant_bonus = firm_bonus(job.title, job.company_industry) if wants_quant else 0
+    raw_score = min(100, compute_weighted_score(components) + quant_bonus)
     final_score, recommendation = _apply_ineligible_override(raw_score, eligibility.status)
 
     pay = assess_pay(
@@ -549,6 +560,8 @@ def evaluate_job(
 
     strengths: list[str] = []
     concerns: list[str] = []
+    if quant_bonus:
+        strengths.append(f"Quant role at a quant firm (+{quant_bonus}).")
     if pay.status == "BELOW_FLOOR":
         concerns.append(pay.detail)
     elif pay.status == "MEETS_FLOOR":
