@@ -287,3 +287,25 @@ def test_command_line_markdown_output_defaults_to_a_dated_file(
     assert _main_with_fake_api(monkeypatch, api, ["--format", "markdown"]) == 0
     written = list((tmp_path / "digests").glob("*.md"))
     assert len(written) == 1 and written[0].stem == f"{date.today():%Y-%m-%d}"
+
+
+def test_rescore_evaluates_again_instead_of_reusing_stored_evaluations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api = FakeApi(last_refresh_at=None)
+    posted: list[str] = []
+    original = api.handle
+
+    def spy(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/evaluations"):
+            return httpx.Response(200, json={"items": [_evaluation(50)], "total": 1})
+        if request.url.path.endswith("/evaluate"):
+            posted.append(request.url.path)
+        return original(request)
+
+    api.handle = spy  # type: ignore[method-assign]
+    _run_refresh(monkeypatch, api, skip_scan=True)
+    assert posted == []  # a stored evaluation exists, so it is reused
+
+    _run_refresh(monkeypatch, api, skip_scan=True, rescore=True)
+    assert len(posted) == 1

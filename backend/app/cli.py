@@ -15,6 +15,7 @@ Which jobs count as new:
     default         first seen after the previous refresh finished (everything, the first time)
     --since DATE    first seen after DATE (YYYY-MM-DD or an ISO timestamp); a look-back
     --all           every active job; a look-back
+    --rescore       evaluate the reported jobs again instead of reusing stored evaluations
 The default run records itself as the new "last refresh" when it finishes; look-backs do not.
 """
 
@@ -109,14 +110,17 @@ def _scan_sources(
 
 
 def _evaluate_new_jobs(
-    client: httpx.Client, new_jobs: list[dict[str, Any]], use_ollama: bool
+    client: httpx.Client,
+    new_jobs: list[dict[str, Any]],
+    use_ollama: bool,
+    rescore: bool = False,
 ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    """Each new job with its evaluation (reusing a stored one), best score first."""
+    """Each new job with its evaluation (reusing a stored one unless rescoring), best first."""
     scored: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for index, job in enumerate(new_jobs, start=1):
         if index % 100 == 0:
             print(f"  evaluated {index}/{len(new_jobs)}", flush=True)
-        existing = _items(client, f"/jobs/{job['id']}/evaluations", limit=1)
+        existing = [] if rescore else _items(client, f"/jobs/{job['id']}/evaluations", limit=1)
         if existing:
             evaluation = existing[0]
         else:
@@ -297,6 +301,7 @@ def refresh(
     out: str | None = None,
     notes_dir: str = "",
     skip_scan: bool = False,
+    rescore: bool = False,
 ) -> int:
     look_back = all_jobs or since is not None
     with _client(api, timeout) as client:
@@ -346,7 +351,7 @@ def refresh(
         )
         new_jobs = _all_items(client, "/discovery/new-jobs", **params)
         print(f"New jobs to evaluate: {len(new_jobs)}")
-        scored = _evaluate_new_jobs(client, new_jobs, use_ollama)
+        scored = _evaluate_new_jobs(client, new_jobs, use_ollama, rescore=rescore)
 
         if output_format == "markdown":
             text = render_markdown_digest(
@@ -405,6 +410,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Do not scan sources or run searches; just score and report what is stored",
     )
+    p.add_argument(
+        "--rescore",
+        action="store_true",
+        help="Evaluate every reported job again instead of reusing its stored evaluation "
+        "(after tuning the profile or the scoring rules)",
+    )
     p.add_argument("--format", dest="output_format", choices=["text", "markdown"], default="text")
     p.add_argument(
         "--out",
@@ -431,6 +442,7 @@ def main(argv: list[str] | None = None) -> int:
             out=args.out,
             notes_dir=args.notes_dir,
             skip_scan=args.skip_scan,
+            rescore=args.rescore,
         )
     except httpx.HTTPError as exc:
         print(
