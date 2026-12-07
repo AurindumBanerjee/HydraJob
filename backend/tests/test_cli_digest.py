@@ -239,3 +239,51 @@ def test_skip_scan_reports_stored_jobs_and_does_not_record_a_refresh(
     _run_refresh(monkeypatch, api, skip_scan=True)
     assert scans == []
     assert api.marked is None
+
+
+def _main_with_fake_api(monkeypatch: pytest.MonkeyPatch, api: FakeApi, argv: list[str]) -> int:
+    def fake_client(base: str, timeout: float) -> httpx.Client:
+        return httpx.Client(
+            base_url="http://test/api/v1", transport=httpx.MockTransport(api.handle)
+        )
+
+    monkeypatch.setattr(cli, "_client", fake_client)
+    return cli.main(["refresh", "--api", "http://test", *argv])
+
+
+def test_command_line_since_all_and_default_reach_the_right_cutoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
+    assert _main_with_fake_api(monkeypatch, api, ["--since", "2026-11-20"]) == 0
+    assert api.new_jobs_params["since"].startswith("2026-11-2")
+    assert api.marked is None
+
+    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
+    assert _main_with_fake_api(monkeypatch, api, ["--all"]) == 0
+    assert api.new_jobs_params["all"] == "true" and api.marked is None
+
+    api = FakeApi(last_refresh_at="2026-12-05T08:00:00Z")
+    assert _main_with_fake_api(monkeypatch, api, []) == 0
+    assert api.marked is not None
+
+
+def test_command_line_rejects_since_with_all_and_bad_dates(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api = FakeApi(last_refresh_at=None)
+    with pytest.raises(SystemExit):
+        _main_with_fake_api(monkeypatch, api, ["--since", "2026-11-20", "--all"])
+    with pytest.raises(SystemExit):
+        _main_with_fake_api(monkeypatch, api, ["--since", "last tuesday"])
+    assert "not a date" in capsys.readouterr().err
+
+
+def test_command_line_markdown_output_defaults_to_a_dated_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    api = FakeApi(last_refresh_at=None)
+    assert _main_with_fake_api(monkeypatch, api, ["--format", "markdown"]) == 0
+    written = list((tmp_path / "digests").glob("*.md"))
+    assert len(written) == 1 and written[0].stem == f"{date.today():%Y-%m-%d}"
