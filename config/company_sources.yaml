@@ -81,7 +81,7 @@ sources:
   - name: "Apple"
     industry: "Technology"
     website: "https://www.apple.com/"
-    career_url: "https://jobs.apple.com/"
+    career_url: "https://jobs.apple.com/en-in/search?location=india-INDC"
     adapter: "apple_jobs"
     verified: true
     active: true
@@ -600,7 +600,7 @@ sources:
     verified: true
     active: true
     status: "READY"
-    notes: "Verified 2026-12-07: Eightfold apply API (/api/apply/v2/jobs, location=India) returned 163. The list has no description. portal.careers.hsbc.com resolves from here; the earlier DNS failure was local."
+    notes: "Verified 2026-12-07: Eightfold apply API (/api/apply/v2/jobs, location=India) returned 163. The list has no description. Its DNS lookup fails now and then; a rescan returned 181 jobs."
 
   - name: "Morgan Stanley"
     industry: "Banking"
